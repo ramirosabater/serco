@@ -42,19 +42,47 @@ export function plantilla(titulo: string, cuerpo: string) {
 </table></td></tr></table></body></html>`
 }
 
-/** Envía un mail con Resend y lo deja registrado en avisos_log */
+/** Por dónde salen los mails: Gmail (SMTP_USER + SMTP_PASS, contraseña de aplicación) o, si no está, Resend */
+const porGmail = () => !!(env('SMTP_USER') && env('SMTP_PASS'))
+/** null si hay con qué mandar mails; si no, qué falta cargar */
+export const faltaMail = () => (porGmail() || env('RESEND_API_KEY') ? null
+  : 'Falta configurar el envío de mails: los secretos SMTP_USER y SMTP_PASS (Gmail) en Supabase. Ver puesta-en-marcha/MAILS-GMAIL.md.')
+
+let transporte: { sendMail: (m: Record<string, unknown>) => Promise<unknown> } | null = null
+async function smtp() {
+  if (!transporte) {
+    const nodemailer = (await import('npm:nodemailer@6.9.16')).default
+    // Puerto 465 (SSL): Supabase no deja salir por 25 ni 587
+    transporte = nodemailer.createTransport({
+      host: env('SMTP_HOST', 'smtp.gmail.com'), port: Number(env('SMTP_PORT', '465')), secure: true,
+      auth: { user: env('SMTP_USER'), pass: env('SMTP_PASS').replace(/\s+/g, '') },
+    })
+  }
+  return transporte!
+}
+
+/** Envía un mail (Gmail o Resend) y lo deja registrado en avisos_log */
 export async function enviarMail(db: SupabaseClient, tipo: string, para: string[], asunto: string, html: string): Promise<boolean> {
   let ok = false, detalle = ''
   try {
-    const r = await fetch(env('RESEND_URL', 'https://api.resend.com') + '/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: env('MAIL_DE', 'Serco Ambiental <avisos@serco.com.ar>'), to: para, subject: asunto, html }),
-    })
-    ok = r.ok
-    detalle = ok ? '' : `${r.status} ${(await r.text()).slice(0, 300)}`
+    if (porGmail()) {
+      // Gmail siempre manda desde la cuenta; de MAIL_DE se usa solo el nombre que se ve
+      const nombre = (env('MAIL_DE').match(/^\s*"?([^"<]+?)"?\s*</)?.[1] ?? 'Serco Ambiental').trim()
+      await (await smtp()).sendMail({ from: { name: nombre, address: env('SMTP_USER') }, to: para, subject: asunto, html })
+      ok = true
+    } else {
+      const r = await fetch(env('RESEND_URL', 'https://api.resend.com') + '/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from: env('MAIL_DE', 'Serco Ambiental <avisos@serco.com.ar>'), to: para, subject: asunto, html }),
+      })
+      ok = r.ok
+      detalle = ok ? '' : `${r.status} ${(await r.text()).slice(0, 300)}`
+    }
   } catch (e) {
-    detalle = String(e).slice(0, 300)
+    detalle = String((e as Error)?.message ?? e).slice(0, 300)
+    if (/535|Username and Password not accepted|BadCredentials/i.test(detalle))
+      detalle = 'Gmail no aceptó el usuario o la contraseña de aplicación (SMTP_USER / SMTP_PASS). ' + detalle
   }
   await db.from('avisos_log').insert({ tipo, destinatario: para.join(', '), asunto, ok, detalle: detalle || null })
   return ok

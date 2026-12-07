@@ -4,8 +4,11 @@
 //     lo que vence justo dentro de los días configurados (por defecto 30, 15 y 5).
 //  3. Los lunes, la cantidad transportada por producto de la semana anterior (parámetro mails_reporte_producto).
 //  4. A los choferes, el pedido del certificado nuevo de lo que vence (solo si el parámetro pedir_certificados_auto es "si").
+//  5. Solo con {"solo":"semanal"} (tarea de los viernes 17 h): la foto de la semana (parámetro mails_resumen_semanal).
+//     Un admin se la manda a sí mismo, o con {"a_todos":true} a los destinatarios del parámetro.
 import { cerrarPedidosViejos, pedirCertificados } from '../_compartido/pedidos.ts'
-import { admin, cors, enviarMail, env, esc, fd, fnum, json, plantilla, quienLlama } from '../_compartido/comun.ts'
+import { fotoSemanal } from '../_compartido/semanal.ts'
+import { admin, cors, enviarMail, env, esc, faltaMail, fd, fnum, json, plantilla, quienLlama } from '../_compartido/comun.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
 interface Pendiente {
@@ -141,20 +144,37 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const quien = await quienLlama(req)
   if (!quien || (quien.tipo === 'usuario' && quien.rol !== 'admin')) return json({ error: 'No autorizado' }, 401)
-  const body = await req.json().catch(() => ({})) as { solo?: 'certificados' | 'vencimientos' | 'producto' | 'pedidos' | 'prueba'; resumen?: boolean }
+  const body = await req.json().catch(() => ({})) as { solo?: 'certificados' | 'vencimientos' | 'producto' | 'pedidos' | 'prueba' | 'semanal'; resumen?: boolean; prueba?: boolean; a_todos?: boolean }
   const db = admin()
   // Mail de prueba al administrador que lo pide (para verificar que Resend está bien configurado)
   if (body.solo === 'prueba') {
     const para = quien.tipo === 'usuario' ? quien.email : null
     if (!para) return json({ error: 'No se sabe a qué mail mandar la prueba.' }, 400)
-    if (!env('RESEND_API_KEY')) return json({ error: 'Falta cargar el secreto RESEND_API_KEY en Supabase.' }, 400)
+    if (faltaMail()) return json({ error: faltaMail() }, 400)
     const ok = await enviarMail(db, 'prueba', [para], 'Prueba de avisos del SGRP', plantilla('Prueba de avisos del SGRP',
-      `<p>Si te llegó este mail, los avisos por mail del sistema están funcionando.</p><p>Remitente configurado: ${esc(env('MAIL_DE', '(por defecto)'))}</p>`))
+      `<p>Si te llegó este mail, los avisos por mail del sistema están funcionando.</p><p>Sale por: ${env('SMTP_USER') && env('SMTP_PASS') ? `Gmail (${esc(env('SMTP_USER'))})` : `Resend (${esc(env('MAIL_DE', 'remitente por defecto'))})`}</p>`))
     if (!ok) {
       const { data: ult } = await db.from('avisos_log').select('detalle').eq('tipo', 'prueba').order('id', { ascending: false }).limit(1).maybeSingle()
       return json({ error: `Resend no lo aceptó: ${ult?.detalle ?? 'sin detalle'}` }, 400)
     }
     return json({ prueba: `Mail de prueba enviado a ${para}` })
+  }
+  // Foto de la semana: la tarea de los viernes (a los mails del parámetro) o la prueba de un admin (solo a él)
+  if (body.solo === 'semanal') {
+    // Un admin: a sí mismo (prueba) o, con a_todos, a los destinatarios del parámetro (como el viernes)
+    const prueba = quien.tipo === 'usuario' ? !body.a_todos : !!body.prueba
+    const para = quien.tipo === 'usuario' ? quien.email : null
+    if (prueba && !para) return json({ error: 'No se sabe a qué mail mandar la prueba.' }, 400)
+    try {
+      const r = await fotoSemanal(db, prueba ? para : null)
+      if (r.ok === false) {
+        const { data: ult } = await db.from('avisos_log').select('detalle').in('tipo', ['semanal', 'semanal_prueba']).order('id', { ascending: false }).limit(1).maybeSingle()
+        return json({ error: `Resend no lo aceptó: ${ult?.detalle ?? 'sin detalle'}` }, 400)
+      }
+      return json(r)
+    } catch (e) {
+      return json({ error: String((e as Error).message ?? e) }, 500)
+    }
   }
   try {
     const r: Record<string, unknown> = {}

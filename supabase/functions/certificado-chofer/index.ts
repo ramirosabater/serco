@@ -4,7 +4,7 @@
 //    enlace de 64 caracteres al azar que le llegó por mail al chofer; vale hasta su fecha y para un solo documento.
 // Lo que sube el chofer NO pasa solo a su ficha: queda "para revisar" y alguien de Serco lo acepta con un clic,
 // porque el vencimiento lo lee el celular del chofer y se podría falsear.
-import { admin, cors, enviarMail, env, esc, fd, json, plantilla, quienLlama } from '../_compartido/comun.ts'
+import { admin, cors, enviarMail, env, esc, faltaMail, fd, json, plantilla, quienLlama } from '../_compartido/comun.ts'
 import { DOCUMENTOS, pedirCertificados } from '../_compartido/pedidos.ts'
 import { guardarArchivo, tipoArchivo } from '../_compartido/archivos.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
     if (body.accion === 'pedir') {
       const quien = await quienLlama(req)
       if (!quien || (quien.tipo === 'usuario' && !['admin', 'operador'].includes(quien.rol))) return json({ error: 'No autorizado' }, 401)
-      if (!env('RESEND_API_KEY')) return json({ error: 'Falta cargar el secreto RESEND_API_KEY en Supabase: sin eso no salen los mails.' }, 400)
+      if (faltaMail()) return json({ error: faltaMail() }, 400)
       const r = await pedirCertificados(db, {
         choferId: body.chofer_id ? Number(body.chofer_id) : undefined, documento: body.documento,
         pedidoPor: quien.tipo === 'usuario' ? quien.id : null,

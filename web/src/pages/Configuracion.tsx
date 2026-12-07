@@ -157,12 +157,21 @@ function Avisos() {
   const [resultado, setResultado] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [resPrueba, setResPrueba] = useState<{ ok: boolean; t: string } | null>(null)
+  const [resSemanal, setResSemanal] = useState<{ ok: boolean; t: string } | null>(null)
 
   async function prueba() {
     setEnviando(true); setResPrueba(null)
     const { data, error } = await invocar('avisos', { solo: 'prueba' })
     setEnviando(false)
     setResPrueba(error ? { ok: false, t: error } : { ok: true, t: (data as { prueba: string }).prueba + '. Revisá la bandeja (y el correo no deseado).' }); cargar()
+  }
+
+  async function pruebaSemanal(aTodos = false) {
+    if (aTodos && !window.confirm('¿Mandar ahora la foto de la semana a todos los mails del parámetro?')) return
+    setEnviando(true); setResSemanal(null)
+    const { data, error } = await invocar<{ semanal: string }>('avisos', { solo: 'semanal', ...(aTodos ? { a_todos: true } : { prueba: true }) })
+    setEnviando(false)
+    setResSemanal(error ? { ok: false, t: error } : { ok: true, t: `Foto de la semana ${data?.semanal ?? 'enviada'}. Revisá la bandeja (y el correo no deseado).` }); cargar()
   }
 
   const cargar = () => {
@@ -189,6 +198,12 @@ function Avisos() {
       <div className="bar">
         <button type="button" onClick={prueba} disabled={enviando}>Mandarme un mail de prueba</button>
         {resPrueba && <span className={`small ${resPrueba.ok ? '' : 'err'}`}>{resPrueba.t}</span>}
+      </div>
+      <p className="muted" style={{ margin: '14px 0 6px' }}>Los viernes a las 17, la <b>foto de la semana</b> (tipo tablero) a los mails del parámetro "Mails que reciben la foto de la semana", más abajo.</p>
+      <div className="bar">
+        <button type="button" onClick={() => pruebaSemanal()} disabled={enviando}>Mandarme la foto de la semana</button>
+        <button type="button" onClick={() => pruebaSemanal(true)} disabled={enviando}>Mandarla ahora a todos</button>
+        {resSemanal && <span className={`small ${resSemanal.ok ? '' : 'err'}`}>{resSemanal.t}</span>}
       </div>
       <div className="bar">
         <span>{pendientes.total ? <><b>{pendientes.total}</b> generadores con certificados por avisar{pendientes.sinMail ? <>, <b>{pendientes.sinMail}</b> sin mail cargado</> : ''}</> : 'No hay certificados pendientes de aviso.'}</span>
@@ -224,6 +239,7 @@ const PARAMS: Record<string, { l: string; tipo: 'texto' | 'numero' | 'sino'; op?
   plan_mezclar_solidos: { l: 'Viajes: mezclar corrientes sólidas', tipo: 'sino', op: ['Sí', 'No, una corriente por viaje'] },
   plan_mezclar_barros: { l: 'Viajes: mezclar corrientes semisólidas', tipo: 'sino', op: ['Sí', 'No, una corriente por viaje'] },
   mails_reporte_producto: { l: 'Mails que reciben cada lunes la cantidad por producto', tipo: 'texto' },
+  mails_resumen_semanal: { l: 'Mails que reciben la foto de la semana (viernes 17 h)', tipo: 'texto' },
   pedir_certificados_auto: { l: 'Pedir solo por mail a los choferes el certificado que vence', tipo: 'sino', op: ['Sí, todos los días', 'No, solo con el botón'] },
   dias_pedido_certificado: { l: 'Pedir el certificado a los choferes con (días de anticipación)', tipo: 'numero' },
   dias_espera_certificado: { l: 'Serquito avisa si un certificado de disposición final tarda más de (días)', tipo: 'numero' },
