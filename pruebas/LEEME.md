@@ -14,7 +14,7 @@ Abren el sistema en un navegador y recorren lo importante solas. En un par de mi
 | 08 Pedido de certificados | La página que abre el chofer (lee el certificado, controla el DNI, enlace vencido) y la revisión en Vencimientos. No manda mails: el servidor se reemplaza por respuestas de prueba |
 | 09 Explicaciones | El "?" de los números del tablero y los reportes, y "Explicame el tablero / las estadísticas" (que encuentre cada cosa que explica) |
 | 10 Archivos | Subir un escaneo en una ficha y verlo (con el servidor de archivos simulado: no sube nada al Drive de Serco) |
-| 11 Certificados de Serco y libros | Reimprimir un certificado de Serco (original y duplicado) y los libros rubricados con número de registro (solo mira: no emite certificados) |
+| 11 Certificados de Serco y libros | Que proponga el número de la hoja preimpresa y reimprimir un certificado de Serco sobre la hoja preimpresa y los libros rubricados con número de registro (solo mira: no emite certificados) |
 | 12 Documentos | Cliente con habilitación de generador y convenio, camión sin ruta y carga peligrosa del chofer con "en trámite", y en Emitir que al elegir la corriente se complete la sección 3 (solo mira: no graba) |
 | 13 Logs | Que los logs del sistema sean solo para administradores (el usuario de pruebas es operador: no los ve) |
 

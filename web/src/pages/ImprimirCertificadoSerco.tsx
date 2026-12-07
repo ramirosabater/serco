@@ -1,127 +1,153 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useParams } from 'react-router-dom'
 import { supabase, mensajeError } from '../lib/supabase'
 import { fd, fnum, num, umL } from '../lib/formato'
 import type { UM } from '../lib/tipos'
 
-// Certificado de disposición final de Serco para el generador (RPGyOSP numerado), original y duplicado.
-// Mismos datos y columnas que el del Access ("CERTIFICADOS DE DISPOSICION FINAL · RESIDUOS PELIGROSOS Nº").
+// Certificado de almacenamiento que Serco le da a cada generador, impreso SOBRE la hoja preimpresa
+// ("CERTIFICADO DE ALMACENAMIENTO DE RESIDUOS PELIGROSOS Nº 734 - …", A4 apaisada, solo el original).
+// Lo preimpreso (título, número, datos de Serco, firma y sello) NO se imprime: solo los datos del generador y la tabla.
+// Medidas en mm desde el borde de la hoja, tomadas del modelo escaneado.
 
-/** Un renglón por corriente: la cantidad sumada de todos los manifiestos de ese certificado */
-interface Residuo { corriente: string; estado_fisico: string | null; cantidad: number; um: UM; manifiestos: string[]; fecha_desde: string; fecha: string; transportista: string | null; transportista_rpg: string | null }
-interface Planta { nombre: string; cuit: string | null; direccion: string | null; ciudad: string | null; provincia: string | null; telefono: string | null; email: string | null
-  hab_pro_nro: string | null; hab_pro_vto: string | null; hab_nac_nro: string | null; hab_nac_vto: string | null; hab_mun_nro: string | null; hab_mun_vto: string | null }
-interface Cert { numero: string; fecha: string; fecha_listado: string | null; tipo_tratamiento: string | null; operador: { nombre: string; ubicacion: string | null }; planta: Planta | null; residuos: Residuo[] }
+interface Manif { numero: string; fecha: string }
+/** Un renglón por corriente, con cada manifiesto de transporte y su fecha */
+interface Residuo { corriente: string; estado_fisico: string | null; cantidad: number; um: UM; manifiestos: Manif[]; fecha: string
+  transportista: string | null; transportista_rpg: string | null }
+interface Cert { numero: string; fecha: string; fecha_listado: string | null; tipo_tratamiento: string | null
+  operador: { nombre: string; ubicacion: string | null }; nacion: { numero: string; fecha: string } | null; residuos: Residuo[] | null }
 interface Datos {
   numero: number; rpg: number
   generador: { nombre: string; cuit: string | null; direccion: string | null; ciudad: string | null; provincia: string | null; hab_mun_nro: string | null }
   certificados: Cert[]
 }
 
-const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const cuitF = (c: string | null | undefined) => (c && /^\d{11}$/.test(c) ? `${c.slice(0, 2)}-${c.slice(2, 10)}-${c.slice(10)}` : c ?? '')
-const titulo = (s: string) => s.toLowerCase().replace(/(^|\s)\p{L}/gu, (x) => x.toUpperCase())
-const telF = (t: string | null | undefined) => (t && /^0\d{10}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4)}` : t ?? '')
 export const numCertSerco = (rpg: number | string, n: number) => `${rpg} - ${String(n).padStart(7, '0')}`
 
-function totales(l: Residuo[]) {
-  return (['KGS', 'LTS', 'MS3'] as UM[]).map((u) => [u, l.filter((r) => r.um === u).reduce((a, r) => a + Number(r.cantidad), 0)] as const).filter(([, v]) => v > 0)
+/** Columnas de la tabla del formulario: [x, ancho] en mm */
+const COL = {
+  tipo: [17, 16.5], estado: [33.8, 13.8], cantidad: [47.8, 19.5],
+  trpg: [67.8, 19.8], tfecha: [87.8, 16.8], tman: [104.8, 23.4],
+  nman: [128.6, 18], nfecha: [146.8, 21.8], operadora: [168.8, 26.3], ubicacion: [195.4, 26.2], cdf: [221.9, 30.8], trat: [253, 27],
+} as const
+const Y0 = 104, PASO = 4.4, RENGLONES = 20
+
+/** Un dato en su lugar; con texto largo achica la letra para que entre en el ancho */
+function F({ x, y, w, t, alinear }: { x: number; y: number; w: number; t?: ReactNode; alinear?: 'derecha' }) {
+  if (t == null || t === '') return null
+  const largo = typeof t === 'string' ? t.length : 0
+  const size = largo * 1.55 > w ? Math.max(1.7, (w / largo) * 1.75) : 2.7   // mm
+  return <div className="fd" style={{ left: `${x}mm`, top: `${y - 1.9}mm`, width: `${w}mm`, fontSize: `${Math.min(2.7, size)}mm`, textAlign: alinear === 'derecha' ? 'right' : 'left' }}>{t}</div>
 }
 
-function Hoja({ d, copia }: { d: Datos; copia: 'ORIGINAL' | 'DUPLICADO' }) {
-  const p = d.certificados.find((c) => c.planta)?.planta
-  const g = d.generador
-  const fl = d.certificados.map((c) => c.fecha_listado ?? c.fecha).filter(Boolean).sort().pop()
-  const todos = d.certificados.flatMap((c) => c.residuos ?? [])
-  return (
-    <section className="cert-hoja">
-      <header className="cert-cab">
-        <img src="/serco-logo.png" alt="Serco Ambiental" />
-        <div className="cert-tit">
-          <div>CERTIFICADO DE DISPOSICIÓN FINAL</div>
-          <div className="cert-num">RESIDUOS PELIGROSOS Nº {numCertSerco(d.rpg, d.numero)}</div>
-        </div>
-        <div className="cert-copia">{copia}</div>
-      </header>
-
-      <div className="cert-bloque">
-        <h3>GENERADOR</h3>
-        <dl>
-          <dt>Razón social:</dt><dd><b>{g.nombre}</b></dd><dt>CUIT:</dt><dd>{cuitF(g.cuit)}</dd>
-          <dt>Domicilio:</dt><dd>{g.direccion}</dd><dt>Ciudad:</dt><dd>{[g.ciudad, g.provincia].filter(Boolean).join(' - ')}</dd>
-          <dt>RPGyOSP Nº:</dt><dd>{g.hab_mun_nro ?? ''}</dd>
-        </dl>
-      </div>
-
-      {p && <div className="cert-bloque">
-        <h3>DATOS DEL OPERADOR POR ALMACENAMIENTO</h3>
-        <dl>
-          <dt>Razón social:</dt><dd><b>{p.nombre}</b></dd><dt>CUIT:</dt><dd>{cuitF(p.cuit)}</dd>
-          <dt>Domicilio:</dt><dd>{p.direccion}</dd><dt>Provincia:</dt><dd>{[p.ciudad, p.provincia].filter(Boolean).join(' - ')}</dd>
-          <dt>RPGyOSP Nº:</dt><dd>{p.hab_pro_nro ?? ''}{p.hab_pro_vto ? ` · Vto: ${fd(p.hab_pro_vto)}` : ''}</dd>
-          <dt>Hab. Nac.:</dt><dd>{p.hab_nac_nro ?? ''}{p.hab_nac_vto ? ` · Vto: ${fd(p.hab_nac_vto)}` : ''}</dd>
-          <dt>Hab. Mun.:</dt><dd>{p.hab_mun_nro ?? ''}{p.hab_mun_vto ? ` · Vto: ${fd(p.hab_mun_vto)}` : ''}</dd>
-        </dl>
-      </div>}
-
-      <table className="cert-tabla">
-        <colgroup><col style={{ width: '9%' }} /><col style={{ width: '9%' }} /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} /><col style={{ width: '11%' }} />
-          <col style={{ width: '9%' }} /><col style={{ width: '14%' }} /><col style={{ width: '16%' }} /><col style={{ width: '8%' }} /></colgroup>
-        <thead><tr><th>Tipo</th><th>Estado físico</th><th className="n">Cantidad</th><th>Transporte RPGyOSP Nº</th><th>Manifiesto Transp. Nº</th><th>Fecha</th>
-          <th>Operadora Disp. Final</th><th>Ubicación</th><th>Tipo</th></tr></thead>
-        {d.certificados.map((c) => (
-          <tbody key={c.numero}>
-            <tr className="cert-grupo"><td colSpan={9}>Certificado Nº {c.numero} · {fd(c.fecha)}</td></tr>
-            {(c.residuos ?? []).map((r, i) => (
-              <tr key={i}>
-                <td>{r.corriente}</td><td>{r.estado_fisico ?? ''}</td><td className="n">{num(Number(r.cantidad))} {umL(r.um)}</td>
-                <td>{r.transportista ?? ''}{r.transportista_rpg ? ` · ${r.transportista_rpg}` : ''}</td><td>{(r.manifiestos ?? []).map(fnum).join(', ')}</td><td>{r.fecha_desde && r.fecha_desde !== r.fecha ? `${fd(r.fecha_desde)} al ${fd(r.fecha)}` : fd(r.fecha)}</td>
-                <td>{c.operador?.nombre}</td><td>{c.operador?.ubicacion ?? ''}</td><td>{c.tipo_tratamiento ?? ''}</td>
-              </tr>))}
-            {d.certificados.length > 1 && <tr className="cert-sub"><td colSpan={2}>Subtotal</td><td className="n">{totales(c.residuos ?? []).map(([u, v]) => `${num(v)} ${umL(u)}`).join(' + ')}</td><td colSpan={6} /></tr>}
-          </tbody>))}
-        <tfoot><tr><td colSpan={2}><b>Total general:</b></td><td className="n"><b>{totales(todos).map(([u, v]) => `${num(v)} ${umL(u)}`).join(' + ')}</b></td><td colSpan={6} /></tr></tfoot>
-      </table>
-
-      <div className="cert-pie">
-        <p className="cert-lugar">{titulo(p?.ciudad ?? 'Comodoro Rivadavia')}, {fl ? `${MESES[+fl.slice(5, 7) - 1]} de ${fl.slice(0, 4)}` : ''}</p>
-        <div className="cert-firmas"><span>Firma (R.T.A.)</span><span>Firma (R.T.A.)</span></div>
-        {p && <div className="cert-datos"><span>{p.direccion}<br />{[p.ciudad, p.provincia].filter(Boolean).join(' - ')}</span>
-          <span>Teléfono: {telF(p.telefono)}<br />mail: {p.email ?? ''}</span></div>}
-      </div>
-    </section>
-  )
-}
+interface Calib { x: number; y: number }
+const leerCalib = (): Calib => { try { return JSON.parse(localStorage.getItem('sgrp-calib-cert') ?? '') ?? { x: 0, y: 0 } } catch { return { x: 0, y: 0 } } }
 
 export default function ImprimirCertificadoSerco() {
   const { numero } = useParams()
   const [d, setD] = useState<Datos | null>(null)
   const [error, setError] = useState('')
-  useEffect(() => { document.body.classList.add('modo-certificado'); return () => document.body.classList.remove('modo-certificado') }, [])
+  const [calib, setCalib] = useState<Calib>(leerCalib)
+  const [guia, setGuia] = useState(true)
+  const [escala, setEscala] = useState(1)
+  const marco = useRef<HTMLDivElement>(null)
+
+  useEffect(() => { document.body.classList.add('modo-formulario'); return () => document.body.classList.remove('modo-formulario') }, [])
+  useEffect(() => { try { localStorage.setItem('sgrp-calib-cert', JSON.stringify(calib)) } catch { /* sin almacenamiento */ } }, [calib])
   useEffect(() => {
     supabase.rpc('certificado_serco', { p_numero: Number(numero) }).then(({ data, error }) => {
       if (error || !data) setError(error ? mensajeError(error) : 'No existe ese certificado de Serco.')
       else setD(data as Datos)
     })
   }, [numero])
+  // la hoja se achica para entrar en pantalla; al imprimir sale a tamaño real
+  useLayoutEffect(() => {
+    const ajustar = () => { if (marco.current) setEscala(Math.min(1, (marco.current.clientWidth - 24) / (297 * 96 / 25.4))) }
+    ajustar(); addEventListener('resize', ajustar); return () => removeEventListener('resize', ajustar)
+  }, [d])
 
   if (!d) return <p className={error ? 'aviso bad' : 'cargando'}>{error || 'Cargando…'}</p>
-  const sinPlanta = !d.certificados.some((c) => c.planta)
+  const g = d.generador
+
+  // tabla: por cada certificado del operador, un renglón por corriente; cada manifiesto de transporte en su renglón
+  const filas: ReactNode[] = []
+  let r = 0, sobran = 0
+  for (const c of d.certificados) {
+    for (const [k, res] of (c.residuos ?? []).entries()) {
+      const mans = res.manifiestos?.length ? res.manifiestos : [{ numero: '', fecha: res.fecha }]
+      mans.forEach((m, j) => {
+        if (r >= RENGLONES) { sobran++; return }
+        const y = Y0 + r * PASO, kk = `${c.numero}-${k}-${j}`
+        filas.push(<F key={`tf${kk}`} x={COL.tfecha[0]} y={y} w={COL.tfecha[1]} t={fd(m.fecha)} />,
+          <F key={`tm${kk}`} x={COL.tman[0]} y={y} w={COL.tman[1]} t={m.numero ? fnum(m.numero) : ''} />)
+        if (j === 0) filas.push(
+          <F key={`ti${kk}`} x={COL.tipo[0]} y={y} w={COL.tipo[1]} t={res.corriente} />,
+          <F key={`es${kk}`} x={COL.estado[0]} y={y} w={COL.estado[1]} t={res.estado_fisico ?? ''} />,
+          <F key={`ca${kk}`} x={COL.cantidad[0]} y={y} w={COL.cantidad[1] - 1} t={`${num(Number(res.cantidad))} ${umL(res.um)}`} alinear="derecha" />,
+          <F key={`tr${kk}`} x={COL.trpg[0]} y={y} w={COL.trpg[1]} t={res.transportista_rpg ?? res.transportista ?? ''} />,
+          <F key={`nm${kk}`} x={COL.nman[0]} y={y} w={COL.nman[1]} t={c.nacion ? fnum(c.nacion.numero) : ''} />,
+          <F key={`nf${kk}`} x={COL.nfecha[0]} y={y} w={COL.nfecha[1]} t={c.nacion ? fd(c.nacion.fecha) : ''} />,
+          <F key={`op${kk}`} x={COL.operadora[0]} y={y} w={COL.operadora[1]} t={c.operador?.nombre ?? ''} />,
+          <F key={`ub${kk}`} x={COL.ubicacion[0]} y={y} w={COL.ubicacion[1]} t={c.operador?.ubicacion ?? ''} />,
+          <F key={`cd${kk}`} x={COL.cdf[0]} y={y} w={COL.cdf[1]} t={c.numero} />,
+          <F key={`tt${kk}`} x={COL.trat[0]} y={y} w={COL.trat[1]} t={c.tipo_tratamiento ?? ''} />)
+        r++
+      })
+    }
+  }
+
+  const datos = (
+    <>
+      {/* Datos del generador */}
+      <F x={48.5} y={40.9} w={95} t={g.nombre} />
+      <F x={48.5} y={46.8} w={95} t={[g.direccion, g.ciudad].filter(Boolean).join(' - ')} />
+      <F x={48.5} y={52.6} w={95} t={g.provincia ?? ''} />
+      <F x={48.5} y={58.5} w={95} t={cuitF(g.cuit)} />
+      <F x={48.5} y={65.2} w={95} t={g.hab_mun_nro ?? ''} />
+      {filas}
+    </>
+  )
+
+  const avisos = [
+    sobran > 0 && `No entran todos los renglones: quedan ${sobran} manifiestos afuera (la hoja tiene ${RENGLONES}).`,
+    !g.hab_mun_nro && 'El generador no tiene número de RPGyOSP (habilitación de generador) cargado en su ficha.',
+    !g.cuit && 'El generador no tiene CUIT cargado.',
+    d.certificados.some((c) => !c.nacion) && 'Algún certificado del operador no tiene Manifiesto Nación: esa columna sale en blanco.',
+  ].filter(Boolean) as string[]
+  const hoja: CSSProperties = { transform: `scale(${escala})`, transformOrigin: 'top left' }
+
   return (
     <>
       <div className="no-imprimir">
         <p><Link to="/certificados-serco?v=emitidos">Volver a los certificados de Serco</Link></p>
-        <div className="bar" style={{ justifyContent: 'space-between' }}>
-          <h1>Certificado {numCertSerco(d.rpg, d.numero)}</h1>
-          <button className="pri" onClick={() => window.print()}>Imprimir original y duplicado</button>
-        </div>
-        <p className="sub">{d.generador.nombre} · A4 vertical, a escala 100 %. Salen dos hojas: original y duplicado.</p>
-        {sinPlanta && <div className="aviso haz" style={{ marginBottom: 12 }}>El certificado del operador no tiene la planta de Serco cargada: falta el bloque del operador por almacenamiento.</div>}
-        {!d.generador.hab_mun_nro && <div className="aviso haz" style={{ marginBottom: 12 }}>El generador no tiene número de RPGyOSP (habilitación de generador) cargado en su ficha.</div>}
+        <h1>Certificado {numCertSerco(d.rpg, d.numero)}</h1>
+        <p className="sub">{g.nombre} · sobre la hoja preimpresa Nº {numCertSerco(d.rpg, d.numero)}. A mano queda solo la firma del generador.</p>
       </div>
-      <div className="cert-hojas">
-        <Hoja d={d} copia="ORIGINAL" />
-        <Hoja d={d} copia="DUPLICADO" />
+      <div className="impresion">
+        <div className="marco no-imprimir-fondo" ref={marco}>
+          <div className="hoja-escala" style={{ height: `calc(210mm * ${escala})` }}>
+            <div className={`hoja apaisada ${guia ? 'con-guia' : ''}`} style={hoja}>
+              {guia && <img className="guia" src="/certificado-serco.jpg" alt="" />}
+              <div className="capa" style={{ transform: `translate(${calib.x}mm, ${calib.y}mm)` }}>{datos}</div>
+            </div>
+          </div>
+        </div>
+        {/* Copia solo para la impresora: fuera de la app, a tamaño real y sin el fondo */}
+        {createPortal(<div className="hoja-print apaisada"><div className="capa" style={{ transform: `translate(${calib.x}mm, ${calib.y}mm)` }}>{datos}</div></div>, document.body)}
+        <div className="card stack no-imprimir" style={{ alignSelf: 'start' }}>
+          <h2 style={{ margin: 0 }}>Antes de imprimir</h2>
+          <p className="small muted" style={{ margin: 0 }}>Poné en la bandeja la hoja preimpresa <b>Nº {numCertSerco(d.rpg, d.numero)}</b>. Imprimí en A4 <b>horizontal</b>, a escala 100 % y sin márgenes.</p>
+          {avisos.length > 0 && <div className="aviso haz small"><ul style={{ margin: 0, paddingLeft: 18 }}>{avisos.map((a) => <li key={a}>{a}</li>)}</ul></div>}
+          <label className="campo">Mover a la derecha (mm)
+            <input type="number" step="0.5" value={calib.x} onChange={(e) => setCalib({ ...calib, x: Number(e.target.value) || 0 })} /></label>
+          <label className="campo">Mover hacia abajo (mm)
+            <input type="number" step="0.5" value={calib.y} onChange={(e) => setCalib({ ...calib, y: Number(e.target.value) || 0 })} /></label>
+          <span className="ayuda small muted">Si los datos salen corridos, ajustá y volvé a probar en una hoja común. Queda guardado en esta PC.</span>
+          <label className="small"><input type="checkbox" checked={guia} onChange={(e) => setGuia(e.target.checked)} /> Ver el formulario de fondo</label>
+          <button className="pri" onClick={() => window.print()}>Imprimir</button>
+          <span className="small muted">Se imprimen solo los datos, nunca el fondo.</span>
+        </div>
       </div>
     </>
   )

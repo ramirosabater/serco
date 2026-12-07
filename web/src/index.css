@@ -174,6 +174,10 @@ td.nw { white-space: nowrap; }
 .hoja .fd.dos { font-size: 1.75mm; line-height: 2.05mm; font-weight: 700; white-space: normal; max-height: 4.2mm; }
 .hoja .fd.desc { white-space: normal; font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }   /* descripción de la sección 3: tamaño según el espacio */
 @page formulario { size: A4; margin: 0; }
+/* Hoja preimpresa apaisada (certificado de Serco al cliente) */
+.hoja.apaisada { width: 297mm; height: 210mm; }
+.hoja.apaisada .guia { width: 297mm; height: 210mm; }
+@page formulario-apaisado { size: A4 landscape; margin: 0; }
 @page libro { size: A4 landscape; margin: 10mm 10mm 14mm; @bottom-right { content: "Hoja " counter(page) " de " counter(pages); font: 8pt Arial, sans-serif; } }
 /* Copia para la impresora: fuera de la app, en el flujo normal para que tome la hoja A4 sin márgenes */
 .hoja-print { display: none; }
@@ -181,6 +185,7 @@ td.nw { white-space: nowrap; }
   body.modo-formulario { background: #fff !important; margin: 0; }
   body.modo-formulario #root { display: none !important; }
   body.modo-formulario .hoja-print { display: block; page: formulario; position: relative; width: 210mm; height: 296mm; overflow: hidden; color: #000; }
+  body.modo-formulario .hoja-print.apaisada { page: formulario-apaisado; width: 297mm; height: 209mm; }
   .hoja-print .capa { position: absolute; inset: 0; }
   .hoja-print .fd { position: absolute; font-family: Arial, Helvetica, sans-serif; font-size: 3.1mm; line-height: 3.6mm; font-weight: 600; white-space: nowrap; overflow: hidden; }
   .hoja-print .fd.sm { font-size: 2.5mm; }

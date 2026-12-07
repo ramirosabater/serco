@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { fd, hoy, num } from '../lib/formato'
 import { numCertSerco } from './ImprimirCertificadoSerco'
 
-// Certificados de disposición final que Serco le da a cada generador (RPGyOSP numerados).
+// Certificados de almacenamiento que Serco le da a cada generador, sobre la hoja preimpresa numerada (734 - …).
 // Para emitir: lo que ya tiene el certificado del operador y todavía no tiene el de Serco.
 
 interface Pendiente { generador_id: number; generador: string; certificado_id: number; certificado: string; certificado_fecha: string; operador: string | null
@@ -26,6 +26,8 @@ export default function CertificadosSerco() {
   const [pend, setPend] = useState<Pendiente[]>([])
   const [emit, setEmit] = useState<Emitido[]>([])
   const [proximo, setProximo] = useState<string>('')
+  // número de la hoja preimpresa que se va a usar (propone el siguiente; se puede cambiar)
+  const [nroHoja, setNroHoja] = useState('')
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
@@ -42,7 +44,7 @@ export default function CertificadosSerco() {
       c.order('certificado_fecha').order('generador').limit(500)
         .then(({ data, error }) => { setError(mensajeError(error)); setPend((data ?? []) as Pendiente[]); setCargando(false) })
       supabase.from('parametros').select('valor').eq('clave', 'proximo_cert_rp').maybeSingle()
-        .then(({ data }) => setProximo(data?.valor ? String(Number(data.valor) + 1) : ''))
+        .then(({ data }) => { const p = data?.valor ? String(Number(data.valor) + 1) : ''; setProximo(p); setNroHoja((n) => n || p) })
     } else {
       let c = supabase.from('certificados_serco').select('*')
       const t = q.trim()
@@ -55,14 +57,17 @@ export default function CertificadosSerco() {
   useEffect(() => { const t = setTimeout(cargar, 250); return () => clearTimeout(t) }, [v, desde, q, cert]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function emitir(l: Pendiente[]) {
+    const desdeNro = Number(nroHoja.replace(/\D/g, ''))
+    if (!(desdeNro > 0)) { setError('Escribí el número de la hoja preimpresa que vas a usar (por ejemplo 4266).'); return }
     setTrabajando(true); setError(''); setOk(''); setConfirmarTodos(false)
     const hechos: number[] = []
-    for (const p of l) {
-      const { data, error } = await supabase.rpc('emitir_certificado_serco', { p_certificado: p.certificado_id, p_generador: p.generador_id })
+    for (const [k, p] of l.entries()) {
+      const { data, error } = await supabase.rpc('emitir_certificado_serco', { p_certificado: p.certificado_id, p_generador: p.generador_id, p_numero: desdeNro + k })
       if (error) { setError(`${p.generador}: ${mensajeError(error)}`); break }
       hechos.push(data as number)
     }
     setTrabajando(false)
+    if (hechos.length) setNroHoja(String(desdeNro + hechos.length))
     if (hechos.length === 1 && l.length === 1) { nav(`/certificados-serco/${hechos[0]}`); return }
     if (hechos.length) setOk(`Se emitieron ${hechos.length} certificados: del ${hechos[0]} al ${hechos[hechos.length - 1]}. Están en "Emitidos" para imprimir.`)
     cargar()
@@ -73,7 +78,7 @@ export default function CertificadosSerco() {
   return (
     <>
       <h1>Certificados de Serco</h1>
-      <p className="sub">El certificado de disposición final que Serco le da a cada generador cuando vuelve el del operador: numerado con el RPGyOSP de Serco, original y duplicado.</p>
+      <p className="sub">El certificado de almacenamiento que Serco le da a cada generador cuando vuelve el del operador. Se imprime sobre la hoja preimpresa y lleva su número.</p>
       <div className="pestanas" role="tablist" style={{ marginBottom: 12 }}>
         <button className={v === 'emitir' ? 'on' : ''} onClick={() => cambiar('emitir')} role="tab" aria-selected={v === 'emitir'}>Para emitir</button>
         <button className={v === 'emitidos' ? 'on' : ''} onClick={() => cambiar('emitidos')} role="tab" aria-selected={v === 'emitidos'}>Emitidos</button>
@@ -83,7 +88,9 @@ export default function CertificadosSerco() {
         {v === 'emitir' && !cert && <label className="small">Certificados del operador desde <input type="date" value={desde} max={hoy()} onChange={(e) => setDesde(e.target.value)} /></label>}
         {cert && <span className="small">Solo un certificado del operador · <Link to="/certificados-serco">ver todos</Link></span>}
         <span style={{ flex: 1 }} />
-        {v === 'emitir' && proximo && <span className="muted small">El próximo número es {proximo}</span>}
+        {v === 'emitir' && puede && <label className="small" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>Nº de la hoja preimpresa
+          <input value={nroHoja} onChange={(e) => setNroHoja(e.target.value.replace(/\D/g, ''))} inputMode="numeric" style={{ width: 100 }} aria-label="Número de la hoja preimpresa" /></label>}
+        {v === 'emitir' && proximo && nroHoja !== proximo && <span className="muted small">El siguiente correlativo sería {proximo}</span>}
       </div>
       {error && <div className="aviso bad" style={{ marginBottom: 12 }}>{error}</div>}
       {ok && <div className="aviso ok" role="status" style={{ marginBottom: 12 }}>{ok}</div>}
@@ -100,7 +107,7 @@ export default function CertificadosSerco() {
               </tr>))}</tbody>
           </table></div>
           {puede && pend.length > 1 && (confirmarTodos
-            ? <div className="aviso haz" style={{ marginTop: 12 }}>Se van a emitir {pend.length} certificados, con números correlativos desde el {proximo}. Los números no se pueden volver atrás.
+            ? <div className="aviso haz" style={{ marginTop: 12 }}>Se van a emitir {pend.length} certificados, sobre las hojas {nroHoja} a {Number(nroHoja) + pend.length - 1}. Fijate que estén en ese orden en la bandeja.
                 <div className="bar" style={{ marginTop: 8 }}><button className="pri" disabled={trabajando} onClick={() => emitir(pend)}>Sí, emitir {pend.length}</button><button onClick={() => setConfirmarTodos(false)}>Cancelar</button></div></div>
             : <p style={{ marginBottom: 0 }}><button disabled={trabajando} onClick={() => setConfirmarTodos(true)}>Emitir los {pend.length} de la lista</button></p>)}
         </>) : (emit.length === 0 ? <p className="vacio">No hay certificados con esa búsqueda.</p> : (
@@ -113,7 +120,7 @@ export default function CertificadosSerco() {
               </tr>))}</tbody>
           </table></div>))}
       </div>
-      {v === 'emitir' && <p className="small muted">Uno por generador y por certificado del operador, como hacía el Access. El número sale solo y es correlativo; la fecha del pie es la del listado del certificado del operador.</p>}
+      {v === 'emitir' && <p className="small muted">Uno por generador y por certificado del operador, como hacía el Access. Lleva el número de la hoja preimpresa: el sistema propone el siguiente y avisa si ese número ya se usó.</p>}
     </>
   )
 }
