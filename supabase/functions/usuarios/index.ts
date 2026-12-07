@@ -1,18 +1,32 @@
-// Función "usuarios": un administrador invita a alguien al sistema.
+// Función "usuarios": un administrador invita a alguien al sistema, o le manda el mail para restablecer la contraseña.
 // Crear usuarios necesita la clave de servicio, por eso se hace acá y no desde el navegador.
+// El restablecer también va por acá: con el control de Cloudflare activo en Supabase, el navegador necesita
+// un token por pedido; con la clave de servicio no hace falta.
 // Rol, alta/baja y generadores de un usuario existente se cambian directo desde la app (lo permiten los permisos de admin).
 import { admin, cors, env, json, quienLlama } from '../_compartido/comun.ts'
 
-interface Pedido { email?: string; nombre?: string; rol?: string; generadores?: number[] }
+interface Pedido { accion?: 'invitar' | 'restablecer'; email?: string; nombre?: string; rol?: string; generadores?: number[] }
 const ROLES = ['admin', 'operador', 'consulta', 'cliente']
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const quien = await quienLlama(req)
-  if (!quien || quien.tipo !== 'usuario' || quien.rol !== 'admin') return json({ error: 'Solo un administrador puede invitar usuarios.' }, 403)
+  if (!quien || quien.tipo !== 'usuario' || quien.rol !== 'admin') return json({ error: 'Solo un administrador puede invitar usuarios o restablecer contraseñas.' }, 403)
 
   const p = await req.json().catch(() => ({})) as Pedido
   const email = (p.email ?? '').trim().toLowerCase()
+  const db = admin()
+  const redirectTo = env('APP_URL', 'https://sercosa.netlify.app') + '/elegir-clave'
+
+  if (p.accion === 'restablecer') {
+    // Solo a usuarios del sistema (los de la lista de Configuración o los del portal de un cliente)
+    const { data: perfil } = await db.from('perfiles').select('id').ilike('email', email.replace(/[\\%_]/g, (c) => '\\' + c)).limit(1).maybeSingle()
+    if (!email || !perfil) return json({ error: 'Ese mail no es de un usuario del sistema.' }, 400)
+    const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo })
+    if (error) return json({ error: `No salió el mail: ${error.message}` }, 400)
+    return json({ email, mensaje: `Le mandamos a ${email} un mail para elegir una contraseña nueva.` })
+  }
+
   const nombre = (p.nombre ?? '').trim()
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'El mail no es válido.' }, 400)
   if (!nombre) return json({ error: 'Falta el nombre.' }, 400)
@@ -20,8 +34,6 @@ Deno.serve(async (req) => {
   const generadores = (p.generadores ?? []).filter((x) => Number.isInteger(x))
   if (p.rol === 'cliente' && !generadores.length) return json({ error: 'Un usuario del portal tiene que tener al menos un generador.' }, 400)
 
-  const db = admin()
-  const redirectTo = env('APP_URL', 'https://sercosa.netlify.app') + '/elegir-clave'
   let id: string, yaTenia = false
   const { data, error } = await db.auth.admin.inviteUserByEmail(email, { redirectTo, data: { nombre } })
   if (error || !data.user) {

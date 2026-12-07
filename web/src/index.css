@@ -153,6 +153,7 @@ td.nw { white-space: nowrap; }
 .ingreso { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .ingreso .card { width: min(400px, 100%); }
 .ingreso img { height: 52px; display: block; margin: 0 0 14px; }
+.ingreso .turnstile { min-height: 65px; display: flex; justify-content: center; }
 
 .paginas { display: flex; align-items: center; gap: 10px; justify-content: flex-end; margin-top: 12px; }
 .vacio { padding: 24px; text-align: center; color: var(--mute); }

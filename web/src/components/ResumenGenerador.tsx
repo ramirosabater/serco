@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase, mensajeError } from '../lib/supabase'
+import { supabase, invocar } from '../lib/supabase'
 import { fd, num, umL } from '../lib/formato'
 import type { UM } from '../lib/tipos'
 import { useAuth } from '../auth/AuthProvider'
@@ -27,8 +27,8 @@ export default function ResumenGenerador({ id, nombre }: { id: number; nombre: s
 
   async function restablecer(email: string) {
     setMsg(null)
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/elegir-clave' })
-    setMsg(error ? { ok: false, t: 'No se pudo: ' + mensajeError(error) } : { ok: true, t: `Le mandamos a ${email} un mail para elegir una contraseña nueva.` })
+    const { error } = await invocar('usuarios', { accion: 'restablecer', email })
+    setMsg(error ? { ok: false, t: 'No se pudo: ' + error } : { ok: true, t: `Le mandamos a ${email} un mail para elegir una contraseña nueva.` })
   }
 
   return (

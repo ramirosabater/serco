@@ -1,7 +1,7 @@
 # Pruebas automáticas de Gestión Serco (Playwright) en cada push.
 # Espera a que Netlify publique esa versión y recorre el sistema publicado con el usuario de prueba.
 # Si algo falla, GitHub manda un mail y deja el informe con capturas en la corrida (Actions → la corrida → "informe").
-# Necesita los secrets PRUEBA_EMAIL y PRUEBA_CLAVE (ver pruebas/LEEME.md).
+# Necesita los secrets PRUEBA_EMAIL y SUPABASE_SERVICE_ROLE_KEY (o PRUEBA_CLAVE si el ingreso no tiene el control de Cloudflare). Ver pruebas/LEEME.md.
 name: Pruebas automáticas
 
 on:
@@ -22,6 +22,8 @@ jobs:
       BASE_URL: https://sercosa.netlify.app
       PRUEBA_EMAIL: ${{ secrets.PRUEBA_EMAIL }}
       PRUEBA_CLAVE: ${{ secrets.PRUEBA_CLAVE }}
+      # Con el control de Cloudflare en el ingreso, las pruebas entran con la clave de servicio (sin pasar por la pantalla)
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,8 +31,8 @@ jobs:
 
       - name: Controlar que estén cargados el usuario y la clave de prueba
         run: |
-          if [ -z "$PRUEBA_EMAIL" ] || [ -z "$PRUEBA_CLAVE" ]; then
-            echo "::error::Faltan los secrets PRUEBA_EMAIL y PRUEBA_CLAVE (GitHub → Settings → Secrets and variables → Actions). Ver pruebas/LEEME.md"
+          if [ -z "$PRUEBA_EMAIL" ] || { [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] && [ -z "$PRUEBA_CLAVE" ]; }; then
+            echo "::error::Faltan los secrets PRUEBA_EMAIL y SUPABASE_SERVICE_ROLE_KEY (GitHub → Settings → Secrets and variables → Actions). Ver pruebas/LEEME.md"
             exit 1
           fi
 

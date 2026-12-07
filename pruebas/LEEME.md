@@ -30,6 +30,9 @@ La prueba 02 usa siempre el transportista y el generador **PRUEBA AUTOMATICA**, 
    npx playwright install chromium
    ```
 4. **Clave del usuario de prueba.** Copiar `.env.example` como `.env` y completar `PRUEBA_EMAIL` y `PRUEBA_CLAVE`. El `.env` no va a GitHub.
+   Con el control de Cloudflare activo en el ingreso, completar también `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Project Settings →
+   API Keys → `service_role`): las pruebas entran con esa clave sin pasar por la pantalla de ingreso. Es la llave maestra de la base:
+   solo en este `.env` y en los secrets de GitHub, nunca en el código, en la web ni en un mail.
 
 ## Cada vez que quieras probar
 
@@ -53,10 +56,12 @@ https://sercosa.netlify.app. Si alguna falla, GitHub te manda un mail. Se config
 1. **Sacar el modo privado de Netlify** (Site configuration → Access & security → Visitor access → sin protección).
    Las pruebas no pueden pasar esa pantalla. El sistema igual pide usuario y contraseña para entrar.
 2. **El usuario de prueba** (pasos 1 y 2 de "Una sola vez: preparar", si todavía no lo hiciste).
-3. **Cargar su mail y clave en GitHub** (quedan ocultos, no van en el código): en el repositorio de GitHub →
-   **Settings → Secrets and variables → Actions → New repository secret**, dos veces:
+3. **Cargar los datos de entrada en GitHub** (quedan ocultos, no van en el código): en el repositorio de GitHub →
+   **Settings → Secrets and variables → Actions → New repository secret**:
    - Nombre `PRUEBA_EMAIL`, valor: el mail del usuario de prueba.
-   - Nombre `PRUEBA_CLAVE`, valor: su contraseña.
+   - Nombre `SUPABASE_SERVICE_ROLE_KEY`, valor: la clave `service_role` de Supabase (Project Settings → API Keys).
+     Hace falta desde que el ingreso tiene el control de Cloudflare: con ella las pruebas entran sin pasar por la pantalla.
+   - Nombre `PRUEBA_CLAVE`, valor: su contraseña (solo se usa si no está la anterior).
 4. Hacer `git push`. En la pestaña **Actions** del repositorio aparece "Pruebas automáticas": tilde verde = todo bien,
    cruz roja = algo falló. Tocando la corrida se ve cuál prueba y por qué; abajo, en **Artifacts**, está el **informe**
    con las capturas (se baja como zip; adentro, abrir `informe/index.html`).

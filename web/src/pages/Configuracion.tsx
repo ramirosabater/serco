@@ -69,8 +69,8 @@ function Usuarios() {
   async function restablecer(p: PerfilFila) {
     if (!p.email) return
     setError(''); setOk('')
-    const { error } = await supabase.auth.resetPasswordForEmail(p.email, { redirectTo: window.location.origin + '/elegir-clave' })
-    if (error) setError(mensajeError(error)); else setOk(`Le mandamos a ${p.email} un mail para elegir una contraseña nueva.`)
+    const { data, error } = await invocar<{ mensaje: string }>('usuarios', { accion: 'restablecer', email: p.email })
+    if (error) setError(error); else setOk(data?.mensaje ?? `Le mandamos a ${p.email} un mail para elegir una contraseña nueva.`)
   }
 
   async function invitar(e: FormEvent) {
