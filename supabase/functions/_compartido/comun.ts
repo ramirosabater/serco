@@ -16,10 +16,36 @@ export const admin = (): SupabaseClient =>
   createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
 
 /** Quién llama: 'servicio' (la tarea programada), el perfil del usuario, o null si no está autorizado */
+/** ¿Es una clave de servicio de este proyecto? (la usan las tareas programadas desde el Vault)
+ *  Primero se compara con la que trae la función. Si no coincide (Supabase puede darle a la función otra clave
+ *  de servicio, como la nueva sb_secret_…), una clave legacy con rol service_role o una sb_secret_ se confirma
+ *  pidiéndole a Auth algo que solo una clave de servicio puede ver. El resultado queda en memoria. */
+const clavesServicio = new Map<string, boolean>()
+async function esClaveServicio(token: string): Promise<boolean> {
+  if (token === env('SUPABASE_SERVICE_ROLE_KEY')) return true
+  let candidata = token.startsWith('sb_secret_')
+  if (!candidata && token.split('.').length === 3) {
+    try {
+      const b = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+      candidata = JSON.parse(atob(b + '='.repeat((4 - (b.length % 4)) % 4)))?.role === 'service_role'
+    } catch { candidata = false }
+  }
+  if (!candidata) return false
+  if (clavesServicio.has(token)) return clavesServicio.get(token)!
+  let ok = false
+  try {
+    const r = await fetch(env('SUPABASE_URL') + '/auth/v1/admin/users?page=1&per_page=1', { headers: { apikey: token, Authorization: `Bearer ${token}` } })
+    ok = r.ok
+    await r.body?.cancel()
+  } catch { ok = false }
+  clavesServicio.set(token, ok)
+  return ok
+}
+
 export async function quienLlama(req: Request): Promise<{ tipo: 'servicio' } | { tipo: 'usuario'; id: string; rol: string; email: string | null } | null> {
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
   if (!token) return null
-  if (token === env('SUPABASE_SERVICE_ROLE_KEY')) return { tipo: 'servicio' }
+  if (await esClaveServicio(token)) return { tipo: 'servicio' }
   const db = admin()
   const { data, error } = await db.auth.getUser(token)
   if (error || !data.user) return null
