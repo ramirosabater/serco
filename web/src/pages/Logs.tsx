@@ -14,7 +14,44 @@ const QUE: [string, string][] = [
   ['certificados', 'Certificados del operador'], ['generadores', 'Clientes'], ['generador_direcciones', 'Direcciones de retiro'],
   ['camiones', 'Camiones'], ['choferes', 'Choferes'], ['transportistas', 'Transportistas'], ['operadores', 'Operadores'],
   ['generadores_principales', 'Plantas'], ['corrientes', 'Corrientes'], ['perfiles', 'Usuarios'], ['periodos_presentados', 'Libros presentados'],
+  ['mant_vehiculos', 'Mantenimiento: vehículos'], ['mant_ordenes', 'Mantenimiento: órdenes de trabajo'], ['mant_planes', 'Mantenimiento: plan de service'],
+  ['mant_lecturas', 'Mantenimiento: km y combustible'], ['mant_repuestos', 'Mantenimiento: repuestos'], ['mant_compras', 'Mantenimiento: compras de repuestos'],
+  ['mant_proveedores', 'Proveedores'],
+  ['adm_solicitudes', 'Administración: solicitudes de compra'], ['adm_ordenes_compra', 'Administración: órdenes de compra'], ['adm_recepciones', 'Administración: recepciones'],
+  ['adm_facturas_proveedor', 'Administración: facturas de proveedores'], ['adm_pagos', 'Administración: pagos'], ['adm_precios', 'Administración: precios'],
+  ['adm_liquidaciones', 'Administración: liquidaciones'], ['adm_facturas', 'Administración: facturas emitidas'],
 ]
+/** Los registros de mantenimiento: la base devuelve el nombre de la tabla; acá se muestra legible y con enlace */
+function queMant(f: Fila) {
+  if (!/^(mant|adm)_/.test(f.tabla) || f.que !== f.tabla) return { que: f.que, enlace: f.enlace }
+  const d: Record<string, unknown> = Object.fromEntries(Object.entries(f.cambios ?? {}).map(([k, v]) => [k, v?.[1] ?? v?.[0]]))
+  const t: Record<string, [string, string | null]> = {
+    mant_vehiculos: [`Vehículo ${d.dominio ?? ''}`, `/mantenimiento/vehiculos/${f.registro}`],
+    mant_ordenes: [`Orden de trabajo Nº ${f.registro}`, `/mantenimiento/ordenes/${f.registro}`],
+    mant_planes: [`Tarea del plan: ${d.tarea ?? ''}`, d.vehiculo_id ? `/mantenimiento/vehiculos/${d.vehiculo_id}` : null],
+    mant_lecturas: [`Km y combustible${d.km ? ` · ${d.km} km` : ''}`, d.vehiculo_id ? `/mantenimiento/vehiculos/${d.vehiculo_id}` : null],
+    mant_repuestos: [`Repuesto ${d.descripcion ?? ''}`, '/mantenimiento/repuestos'],
+    mant_compras: ['Compra de repuestos', '/mantenimiento/repuestos'],
+    mant_proveedores: [`Proveedor ${d.nombre ?? ''}`, '/mantenimiento/proveedores'],
+    mant_orden_repuestos: ['Repuesto usado en una orden', d.orden_id ? `/mantenimiento/ordenes/${d.orden_id}` : null],
+    mant_orden_planes: ['Tarea del plan en una orden', d.orden_id ? `/mantenimiento/ordenes/${d.orden_id}` : null],
+    adm_solicitudes: [`Solicitud de compra Nº ${f.registro}`, `/administracion/solicitudes?ver=${f.registro}`],
+    adm_solicitud_items: ['Renglón de una solicitud de compra', d.solicitud_id ? `/administracion/solicitudes?ver=${d.solicitud_id}` : null],
+    adm_ordenes_compra: [`Orden de compra Nº ${f.registro}`, `/administracion/ordenes/${f.registro}`],
+    adm_oc_items: ['Renglón de una orden de compra', d.oc_id ? `/administracion/ordenes/${d.oc_id}` : null],
+    adm_recepciones: ['Recepción de una orden de compra', d.oc_id ? `/administracion/ordenes/${d.oc_id}` : null],
+    adm_recepcion_items: ['Renglón recibido', null],
+    adm_facturas_proveedor: ['Factura de proveedor', d.proveedor_id ? `/administracion/proveedores/${d.proveedor_id}` : null],
+    adm_pagos: [`Pago${d.importe ? ` de $ ${d.importe}` : ''}`, d.proveedor_id ? `/administracion/proveedores/${d.proveedor_id}` : null],
+    adm_pago_facturas: ['Factura cancelada con un pago', null],
+    adm_precios: ['Precio', '/administracion/precios'],
+    adm_liquidaciones: [`Liquidación Nº ${f.registro}`, `/administracion/facturacion/${f.registro}`],
+    adm_liquidacion_items: ['Renglón de una liquidación', d.liquidacion_id ? `/administracion/facturacion/${d.liquidacion_id}` : null],
+    adm_facturas: ['Factura electrónica', `/administracion/facturas/${f.registro}/imprimir`],
+  }
+  const x = t[f.tabla]
+  return x ? { que: x[0], enlace: x[1] } : { que: f.que, enlace: f.enlace }
+}
 const ACCION: Record<Fila['accion'], [string, string]> = { alta: ['Alta', 'ok'], cambio: ['Cambio', 'haz'], baja: ['Baja', 'bad'] }
 
 /** Nombre legible de los campos más comunes */
@@ -124,7 +161,7 @@ export default function Logs() {
                   <td className="nw small">{new Date(f.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</td>
                   <td className="nw">{f.usuario}</td>
                   <td><span className={`pill ${ACCION[f.accion][1]}`}>{ACCION[f.accion][0]}</span></td>
-                  <td>{f.enlace ? <Link to={f.enlace} onClick={(e) => e.stopPropagation()}>{f.que}</Link> : f.que}</td>
+                  <td>{(() => { const q = queMant(f); return q.enlace ? <Link to={q.enlace} onClick={(e) => e.stopPropagation()}>{q.que}</Link> : q.que })()}</td>
                   <td className="small">{resumen}</td>
                 </tr>
                 {abierta === f.id && <tr><td colSpan={5} style={{ background: 'var(--acc-soft)' }}>

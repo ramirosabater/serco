@@ -619,3 +619,78 @@ nav.menu .circuito .num { display: inline-grid; place-items: center; width: 22px
 nav.menu .circuito a.paso.active .num { background: var(--on-acc); color: var(--acc); }
 nav.menu .circuito a.paso.active .badge { background: var(--on-acc); color: var(--acc); }
 @media (max-width: 1100px) { nav.menu .circuito { border-radius: 14px; } }
+
+/* Pantalla de módulos (después del ingreso) */
+.inicio { min-height: 100vh; }
+.inicio-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 28px; background: var(--card); border-bottom: 1px solid var(--line); }
+.inicio-top img { height: 44px; display: block; background: #fff; border-radius: 8px; padding: 2px 4px; }
+.inicio main { max-width: 980px; margin: 0 auto; padding: 36px 24px 60px; }
+.modulos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-top: 8px; }
+a.modulo {
+  --mc: var(--acc);
+  display: flex; flex-direction: column; gap: 6px; background: var(--card); color: var(--ink); text-decoration: none;
+  border: 1px solid var(--line); border-top: 6px solid var(--mc); border-radius: 18px; padding: 24px 26px 22px;
+  box-shadow: 0 1px 2px rgba(20, 60, 20, 0.05); transition: transform .12s ease, box-shadow .12s ease;
+}
+a.modulo:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(20, 40, 60, 0.10); }
+a.modulo:focus-visible { outline: 3px solid var(--mc); outline-offset: 3px; }
+a.modulo .icono { width: 58px; height: 58px; border-radius: 16px; display: grid; place-items: center; font-size: 30px;
+  background: color-mix(in srgb, var(--mc) 12%, var(--card)); margin-bottom: 8px; }
+a.modulo h2 { font-size: 24px; font-weight: 800; margin: 0; }
+a.modulo p { color: var(--mute); margin: 0; }
+a.modulo .entrar { margin-top: 10px; color: var(--mc); font-weight: 800; }
+.usuario a.cambiar-modulo { font-weight: 700; color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; white-space: nowrap; }
+.usuario a.cambiar-modulo:hover { background: var(--acc-soft); }
+.elegir-modulos { display: flex; flex-direction: column; gap: 2px; }
+
+/* Módulo de mantenimiento: mismo sistema, otro acento */
+.mant { --acc: #2F4F9E; --acc-soft: #E5EBF8; }
+@media (prefers-color-scheme: dark) { .mant { --acc: #7E9CE8; --acc-soft: #1B2540; --on-acc: #0E1426; } }
+.mant .modulo-nombre { font-weight: 800; color: var(--acc); white-space: nowrap; }
+.mant main, .inicio main { display: block; }
+.pasos-inicio { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.lista-flota { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 16px; max-height: 360px; overflow: auto; }
+.tareas-plan { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.tareas-plan legend { color: var(--mute); font-size: 13px; padding: 0 4px; }
+.sub-form { border: 1px dashed var(--line); border-radius: 12px; padding: 14px; margin: 10px 0 14px; }
+table.totales { max-width: 360px; margin-left: auto; }
+button.small { padding: 5px 12px; font-size: 13px; }
+th.n { text-align: right; }
+.mant .aviso + .grid, .mant .aviso + .card, .mant .aviso + form { margin-top: 14px; }
+
+/* Módulo de administración */
+.adm { --acc: #7A3E9D; --acc-soft: #F1E8F7; }
+@media (prefers-color-scheme: dark) { .adm { --acc: #C59BE0; --acc-soft: #2D1F38; --on-acc: #1A1020; } }
+.adm .modulo-nombre { font-weight: 800; color: var(--acc); white-space: nowrap; }
+.adm .aviso + .grid, .adm .aviso + .card, .adm .aviso + form { margin-top: 14px; }
+.sugerencias { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; background: var(--card); max-height: 280px; overflow: auto; }
+.sugerencias button { border: 0; border-radius: 0; text-align: left; padding: 8px 12px; font-weight: 400; border-bottom: 1px solid var(--line); }
+.items-edit td { padding: 4px 6px; }
+.items-edit input, .items-edit select { width: 100%; padding: 6px 8px; }
+.ambiente-prueba { background: var(--haz-soft); color: var(--haz); border: 1px solid var(--haz); border-radius: 10px; padding: 6px 12px; font-weight: 700; display: inline-block; }
+@media print { .adm header.top, .no-imprimir { display: none !important; } .adm main { padding: 0; } .card { border: 0; box-shadow: none; } }
+
+/* Factura electrónica impresa (A4) */
+body.modo-factura { background: #fff; }
+.barra-factura { display: flex; gap: 14px; align-items: center; padding: 14px 24px; flex-wrap: wrap; }
+.factura { position: relative; width: 190mm; margin: 0 auto 24px; color: #111; background: #fff; font-size: 10.5pt; font-family: Arial, Helvetica, sans-serif; }
+.factura .f-cab { display: grid; grid-template-columns: 1fr 22mm 1fr; border: 1px solid #333; }
+.factura .f-emisor, .factura .f-datos { padding: 4mm; display: flex; flex-direction: column; gap: 1.2mm; }
+.factura .f-emisor img { height: 14mm; width: auto; align-self: flex-start; }
+.factura .f-emisor b { font-size: 13pt; }
+.factura .f-letra { border-left: 1px solid #333; border-right: 1px solid #333; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 3mm; }
+.factura .f-letra b { font-size: 30pt; line-height: 1; border: 1px solid #333; padding: 1mm 4mm; }
+.factura .f-letra span { font-size: 7pt; margin-top: 1mm; }
+.factura .f-titulo { font-size: 16pt; }
+.factura .f-periodo, .factura .f-cliente { border: 1px solid #333; border-top: 0; padding: 2.5mm 4mm; display: flex; flex-wrap: wrap; gap: 1.2mm 8mm; }
+.factura .f-cliente span { flex: 1 1 45%; }
+.factura .f-items { width: 100%; border-collapse: collapse; margin-top: 3mm; }
+.factura .f-items th { background: #e9e9e9; color: #111; font-size: 9pt; border: 1px solid #333; padding: 1.5mm 2mm; }
+.factura .f-items td { border-bottom: 1px solid #ccc; padding: 1.5mm 2mm; font-size: 9.5pt; }
+.factura .f-totales { display: flex; flex-direction: column; align-items: flex-end; gap: 1.2mm; border: 1px solid #333; padding: 3mm 4mm; margin-top: 4mm; }
+.factura .f-total { font-size: 13pt; }
+.factura .f-pie { display: flex; gap: 6mm; align-items: center; margin-top: 5mm; }
+.factura .f-pie img { width: 30mm; height: 30mm; }
+.factura .f-pie div { display: flex; flex-direction: column; gap: 1mm; }
+.factura .marca-prueba { position: absolute; top: 95mm; left: 0; right: 0; text-align: center; font-size: 30pt; font-weight: 800; color: rgba(200, 30, 30, 0.18); transform: rotate(-18deg); pointer-events: none; }
+@media print { @page { size: A4; margin: 10mm; } .factura { margin: 0; width: auto; } }

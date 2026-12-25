@@ -91,12 +91,22 @@ $$;
 revoke all on function resumen_semanal(date) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------
--- Solo para estas fiestas: la foto sale los jueves 24/12 y 31/12 a las 17 (Argentina) en vez de los viernes
--- 25/12 y 01/01. El sábado 02/01 a las 9 vuelve sola a los viernes 17 y esta tarea se borra.
+-- Solo para estas fiestas: la foto sale el jueves 24/12 a las 10 y el jueves 31/12 a las 17 (Argentina),
+-- en vez de los viernes 25/12 y 01/01. El sábado 02/01 a las 9 vuelve sola a los viernes 17 y se borran
+-- las tareas de las fiestas. Se puede correr más de una vez.
 -- ---------------------------------------------------------------------
-select cron.alter_job((select jobid from cron.job where jobname = 'resumen-semanal'), schedule := '0 20 24,31 12 *');
+select cron.alter_job((select jobid from cron.job where jobname = 'resumen-semanal'), schedule := '0 20 31 12 *');
+select cron.schedule('foto-navidad', '0 13 24 12 *', $job$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/avisos',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')),
+    body := '{"solo":"semanal"}'::jsonb,
+    timeout_milliseconds := 60000)
+$job$);
 select cron.schedule('foto-vuelve-a-viernes', '0 12 2 1 *', $job$
   select cron.alter_job((select jobid from cron.job where jobname = 'resumen-semanal'), schedule := '0 20 * * 5');
+  select cron.unschedule('foto-navidad');
   select cron.unschedule('foto-vuelve-a-viernes');
 $job$);
 select jobname, schedule, active from cron.job order by jobname;

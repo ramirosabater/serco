@@ -5,7 +5,7 @@
 // Rol, alta/baja y generadores de un usuario existente se cambian directo desde la app (lo permiten los permisos de admin).
 import { admin, cors, env, json, quienLlama } from '../_compartido/comun.ts'
 
-interface Pedido { accion?: 'invitar' | 'restablecer'; email?: string; nombre?: string; rol?: string; generadores?: number[] }
+interface Pedido { accion?: 'invitar' | 'restablecer'; email?: string; nombre?: string; rol?: string; generadores?: number[]; modulos?: string[] }
 const ROLES = ['admin', 'operador', 'consulta', 'cliente']
 
 Deno.serve(async (req) => {
@@ -47,7 +47,9 @@ Deno.serve(async (req) => {
     if (perfil) return json({ error: 'Ya existe un usuario con ese mail: está en la lista de arriba.' }, 400)
     id = u.id; yaTenia = true
   } else id = data.user.id
-  const { error: e1 } = await db.from('perfiles').upsert({ id, nombre, email, rol: p.rol, activo: true })
+  // Módulos a los que entra (residuos, mantenimiento); si no vienen, el de siempre
+  const modulos = Array.isArray(p.modulos) ? p.modulos.filter((m) => ['residuos', 'mantenimiento', 'administracion'].includes(m)) : []
+  const { error: e1 } = await db.from('perfiles').upsert({ id, nombre, email, rol: p.rol, activo: true, ...(modulos.length ? { modulos } : {}) })
   if (e1) return json({ error: `Se invitó pero no se pudo crear el perfil: ${e1.message}` }, 500)
   if (generadores.length) {
     const { error: e2 } = await db.from('perfil_generadores').insert(generadores.map((g) => ({ perfil_id: id, generador_id: g })))

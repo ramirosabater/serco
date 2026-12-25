@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { SITEKEY, Turnstile, type TurnstileRef } from './Turnstile'
+import { pedirEleccion } from '../lib/modulos'
 
 export default function Ingreso() {
   const [email, setEmail] = useState('')
@@ -30,6 +31,7 @@ export default function Ingreso() {
     const { error } = await supabase.auth.signInWithPassword({ email, password: clave, options: { captchaToken: usarToken() } })
     setEnviando(false)
     if (error) setError(errorLegible(error.message))
+    else pedirEleccion() // después de entrar, la pantalla para elegir el módulo
   }
 
   async function olvide() {

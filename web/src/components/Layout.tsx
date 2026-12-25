@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../lib/supabase'
 import Ayuda from './Ayuda'
+import { modulosDe, recordar } from '../lib/modulos'
 
 // Menú: primero el circuito de un residuo, numerado (Paso 1, Paso 2…), cada paso un botón directo.
 // Después los grupos que abren una lista con una línea de explicación.
@@ -38,6 +39,7 @@ export default function Layout() {
   const [abierto, setAbierto] = useState<string | null>(null)
   const { pathname, search } = useLocation()
   const nav = useRef<HTMLElement>(null)
+  useEffect(() => { if (perfil?.rol !== 'cliente') recordar('residuos') }, [perfil?.rol])
 
   useEffect(() => {
     setAbierto(null)
@@ -131,6 +133,7 @@ export default function Layout() {
           {perfil?.rol !== 'cliente' && <NavLink to="/vista-cliente" className="vista-cliente" title="Lo que ve un generador en su portal">Vista del cliente</NavLink>}
         </nav>
         <div className="usuario">
+          {modulosDe(perfil).length > 1 && <Link to="/inicio" className="cambiar-modulo" title="Ir a otro módulo (mantenimiento vehicular…)"><span aria-hidden="true">▦</span> Módulos</Link>}
           <span>{perfil?.nombre}</span>
           <button onClick={salir}>Salir</button>
         </div>

@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId) { setCargando(false); return }
     setCargando(true)
-    supabase.from('perfiles').select('id, nombre, rol, activo').eq('id', userId).maybeSingle()
+    supabase.from('perfiles').select('*').eq('id', userId).maybeSingle()
       .then(({ data }) => { setPerfil(data && data.activo ? (data as Perfil) : null); setCargando(false) })
   }, [userId])
 

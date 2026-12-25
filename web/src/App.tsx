@@ -1,4 +1,5 @@
-import { BrowserRouter, Route, Routes, Link, Navigate } from 'react-router-dom'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { BrowserRouter, Route, Routes, Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
 import Ingreso from './auth/Ingreso'
 import Layout from './components/Layout'
@@ -25,9 +26,54 @@ import ImprimirAnexoNacion from './pages/ImprimirAnexoNacion'
 import AltasLista from './pages/altas/AltasLista'
 import AltasFicha from './pages/altas/AltasFicha'
 import { devJwt } from './lib/supabase'
+import { hayQueElegir, MODULOS, modulosDe, ultimo } from './lib/modulos'
+import type { Modulo } from './lib/tipos'
+import Inicio from './pages/Inicio'
+import LayoutMant from './components/LayoutMant'
+import MantTablero from './pages/mant/MantTablero'
+import MantVehiculos from './pages/mant/MantVehiculos'
+import MantVehiculo from './pages/mant/MantVehiculo'
+import MantOrdenes from './pages/mant/MantOrdenes'
+import MantOrden from './pages/mant/MantOrden'
+import MantKm from './pages/mant/MantKm'
+import MantRepuestos from './pages/mant/MantRepuestos'
+import MantProveedores from './pages/mant/MantProveedores'
+import LayoutAdm from './components/LayoutAdm'
+import AdmTablero from './pages/adm/AdmTablero'
+import AdmSolicitudes from './pages/adm/AdmSolicitudes'
+import AdmOrdenes from './pages/adm/AdmOrdenes'
+import AdmOrden from './pages/adm/AdmOrden'
+import AdmProveedores from './pages/adm/AdmProveedores'
+import AdmProveedor from './pages/adm/AdmProveedor'
+import AdmFacturacion from './pages/adm/AdmFacturacion'
+import AdmLiquidacion from './pages/adm/AdmLiquidacion'
+import AdmFacturas from './pages/adm/AdmFacturas'
+import AdmFacturaImprimir from './pages/adm/AdmFacturaImprimir'
+import AdmPrecios from './pages/adm/AdmPrecios'
+
+/** Muestra la pantalla solo si el usuario entra a ese módulo; si no, lo lleva a la pantalla de módulos */
+function ConModulo({ m, mods, children }: { m: Modulo; mods: Modulo[]; children: ReactNode }) {
+  if (mods.includes(m)) return <>{children}</>
+  return <Navigate to={mods.length ? MODULOS.find((x) => x.id === mods[0])!.inicio : '/inicio'} replace />
+}
 
 function Rutas() {
   const { cargando, perfil, sinPerfil, salir } = useAuth()
+  const nav = useNavigate()
+  const { pathname } = useLocation()
+  const mods = modulosDe(perfil)
+  // Una sola vez, al abrir el sistema: después de entrar con contraseña, la pantalla de módulos;
+  // si no, arranca en el último módulo usado en esta PC.
+  const decidido = useRef(false)
+  useEffect(() => {
+    if (decidido.current || !perfil || perfil.rol === 'cliente') return
+    decidido.current = true
+    if (hayQueElegir() && mods.length > 1) { if (pathname !== '/inicio') nav('/inicio', { replace: true }); return }
+    if (pathname !== '/') return
+    const u = ultimo()
+    const destino = u && u !== 'residuos' && mods.includes(u) ? u : !mods.includes('residuos') && mods.length ? mods[0] : null
+    if (destino) nav(MODULOS.find((x) => x.id === destino)!.inicio, { replace: true })
+  }, [perfil]) // eslint-disable-line react-hooks/exhaustive-deps
   // Desde el mail de invitación o de "olvidé mi contraseña"
   if (window.location.pathname === '/elegir-clave') return <ElegirClave />
   // Desde el mail que le llega al chofer: página pública, sin usuario
@@ -52,9 +98,36 @@ function Rutas() {
       </Route>
     </Routes>
   )
+  const res = (e: ReactNode) => <ConModulo m="residuos" mods={mods}>{e}</ConModulo>
   return (
     <Routes>
-      <Route element={<Layout />}>
+      <Route path="inicio" element={<Inicio />} />
+      <Route path="mantenimiento" element={<ConModulo m="mantenimiento" mods={mods}><LayoutMant /></ConModulo>}>
+        <Route index element={<MantTablero />} />
+        <Route path="vehiculos" element={<MantVehiculos />} />
+        <Route path="vehiculos/:id" element={<MantVehiculo />} />
+        <Route path="ordenes" element={<MantOrdenes />} />
+        <Route path="ordenes/:id" element={<MantOrden />} />
+        <Route path="km" element={<MantKm />} />
+        <Route path="repuestos" element={<MantRepuestos />} />
+        <Route path="proveedores" element={<MantProveedores />} />
+        <Route path="*" element={<p>No existe esta página. <Link to="/mantenimiento">Ir al tablero de mantenimiento</Link></p>} />
+      </Route>
+      <Route path="administracion/facturas/:id/imprimir" element={<ConModulo m="administracion" mods={mods}><AdmFacturaImprimir /></ConModulo>} />
+      <Route path="administracion" element={<ConModulo m="administracion" mods={mods}><LayoutAdm /></ConModulo>}>
+        <Route index element={<AdmTablero />} />
+        <Route path="solicitudes" element={<AdmSolicitudes />} />
+        <Route path="ordenes" element={<AdmOrdenes />} />
+        <Route path="ordenes/:id" element={<AdmOrden />} />
+        <Route path="proveedores" element={<AdmProveedores />} />
+        <Route path="proveedores/:id" element={<AdmProveedor />} />
+        <Route path="facturacion" element={<AdmFacturacion />} />
+        <Route path="facturacion/:id" element={<AdmLiquidacion />} />
+        <Route path="facturas" element={<AdmFacturas />} />
+        <Route path="precios" element={<AdmPrecios />} />
+        <Route path="*" element={<p>No existe esta página. <Link to="/administracion">Ir al tablero de administración</Link></p>} />
+      </Route>
+      <Route element={res(<Layout />)}>
         <Route index element={<Tablero />} />
         <Route path="manifiestos" element={<Manifiestos />} />
         <Route path="manifiestos/nuevo" element={<NuevoManifiesto />} />
