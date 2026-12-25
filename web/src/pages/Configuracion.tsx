@@ -267,6 +267,16 @@ const PARAMS: Record<string, { l: string; tipo: 'texto' | 'numero' | 'sino' | 'o
   fact_ambiente: { l: 'Facturación: ambiente de ARCA', tipo: 'opciones', ops: [['homologacion', 'Homologación (pruebas, no valen)'], ['produccion', 'Producción (facturas reales)']] },
   fact_alicuota_iva: { l: 'Facturación: alícuota de IVA (%)', tipo: 'numero' },
   fact_dias_vencimiento: { l: 'Facturación: días para el vencimiento de pago', tipo: 'numero' },
+  cob_recibo_punto_venta: { l: 'Cobranzas: punto de venta de los recibos', tipo: 'numero' },
+  cob_recibo_desde: { l: 'Cobranzas: número del primer recibo del sistema', tipo: 'numero' },
+  cob_aviso_vencidas: { l: 'Cobranzas: avisar por mail a los clientes con facturas vencidas', tipo: 'sino', op: ['Sí, de lunes a viernes', 'No, solo con el botón'] },
+  cob_aviso_cada_dias: { l: 'Cobranzas: repetir el aviso al mismo cliente cada (días)', tipo: 'numero' },
+  cob_mails_copia: { l: 'Cobranzas: mails de Serco que reciben el resumen de avisos', tipo: 'texto' },
+  cob_datos_pago: { l: 'Cobranzas: datos para el pago (banco, CBU, alias)', tipo: 'texto' },
+  mails_pedidos_retiro: { l: 'Retiros: mails que reciben los pedidos del portal', tipo: 'texto' },
+  ret_origen_ruta: { l: 'Retiros: dirección de salida de los camiones (para el recorrido)', tipo: 'texto' },
+  syh_aviso_dias: { l: 'Seguridad e higiene: avisar lo que vence con (días de anticipación)', tipo: 'numero' },
+  syh_inicio_sin_accidentes: { l: 'Seguridad e higiene: contar los días sin accidentes desde (AAAA-MM-DD)', tipo: 'texto' },
 }
 
 function Parametros() {

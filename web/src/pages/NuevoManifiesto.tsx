@@ -55,6 +55,11 @@ export default function NuevoManifiesto() {
   const [corrientes, setCorrientes] = useState<CorrienteSec3[]>([])
   const [previstos, setPrevistos] = useState<{ corriente_id: string; um: UM }[]>([{ corriente_id: '', um: 'KGS' }])
 
+  // Desde la programación de retiros: /manifiestos/nuevo?retiro=123 (cliente, dirección, fecha, camión, chofer y corrientes)
+  const retiroId = Number(new URLSearchParams(window.location.search).get('retiro')) || null
+  const [retiro, setRetiro] = useState<{ id: number; generador_id: number; direccion: string | null; fecha: string | null; camion_id: number | null; chofer_id: number | null
+    previstos: { corriente_id: number; um: UM }[]; cliente: string } | null>(null)
+  const dirPedida = useRef<string | null>(null)
   // "Como siempre": chofer y camión a aplicar cuando termine de cambiar el transportista
   const aplicar = useRef<{ t: string; chofer?: string; camion?: string } | null>(null)
   const transpRef = useRef('')
@@ -77,6 +82,7 @@ export default function NuevoManifiesto() {
         setGeneradores(data)
         // Desde una sugerencia de Serquito: /manifiestos/nuevo?generador=123
         const pedido = Number(new URLSearchParams(window.location.search).get('generador'))
+        // (el retiro programado completa el generador en su propio efecto)
         const g = pedido ? data.find((x) => x.id === pedido) : null
         if (g) setGenTexto((t) => t || g.nombre)
       })
@@ -85,6 +91,29 @@ export default function NuevoManifiesto() {
     supabase.from('parametros').select('clave, valor').like('clave', 'form_%')
       .then(({ data }) => setInstr(instruccionesPorDefecto(Object.fromEntries((data ?? []).map((x) => [x.clave, x.valor])))))
   }, [])
+
+  // Retiro programado: se trae una vez y completa el formulario
+  useEffect(() => {
+    if (!retiroId) return
+    supabase.from('retiros_vista').select('id, generador_id, direccion, fecha, camion_id, chofer_id, previstos, cliente').eq('id', retiroId).maybeSingle()
+      .then(async ({ data }) => {
+        if (!data) return
+        setRetiro(data as typeof retiro)
+        if (data.fecha && data.fecha <= hoy()) setFecha(data.fecha)   // el manifiesto no puede tener fecha futura
+        if (data.direccion) dirPedida.current = data.direccion
+        if (data.previstos?.length) setPrevistos(data.previstos.map((x: { corriente_id: number; um: UM }) => ({ corriente_id: String(x.corriente_id), um: x.um })))
+        if (data.camion_id) {
+          const { data: c } = await supabase.from('camiones').select('transportista_id').eq('id', data.camion_id).maybeSingle()
+          const t = c ? String(c.transportista_id) : ''
+          const ch = data.chofer_id ? String(data.chofer_id) : undefined, ca = String(data.camion_id)
+          if (t && t !== transpRef.current) { aplicar.current = { t, chofer: ch, camion: ca }; setTransportista(t) }
+          else { if (ch) setChofer(ch); setCamion(ca) }
+        }
+      })
+  }, [retiroId])
+  useEffect(() => {
+    if (retiro && generadores.length) { const g = generadores.find((x) => x.id === retiro.generador_id); if (g) setGenTexto(g.nombre) }
+  }, [retiro, generadores])
 
   // Al cambiar de transportista: número sugerido, choferes y camiones
   useEffect(() => {
@@ -105,7 +134,11 @@ export default function NuevoManifiesto() {
     if (!generador) { setDirecciones([]); return }
     if (generador.generador_principal_id) setPlanta(String(generador.generador_principal_id))
     supabase.from('generador_direcciones').select('direccion').eq('generador_id', generador.id).order('direccion')
-      .then(({ data }) => { const l = (data ?? []).map((d) => d.direccion as string); setDirecciones(l); setDireccion(l[0] ?? '') })
+      .then(({ data }) => {
+        const l = (data ?? []).map((d) => d.direccion as string); setDirecciones(l)
+        const pedida = dirPedida.current; dirPedida.current = null
+        setDireccion(pedida || l[0] || '')
+      })
   }, [generador])
 
   // Serquito propone lo de siempre de este generador (dirección, transportista, chofer y camión); el usuario decide
@@ -171,6 +204,7 @@ export default function NuevoManifiesto() {
     setEnviando(false)
     if (error) { setError(mensajeError(error)); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     const r = data as { id: number; aviso: string | null }
+    if (retiro) await supabase.rpc('retiro_vincular', { p_retiro: retiro.id, p_manifiesto: r.id })
     nav(imprimir && esAzul ? `/manifiestos/${r.id}/imprimir` : `/manifiestos/${r.id}`, { state: { emitido: true, aviso: r.aviso } })
   }
 
@@ -178,6 +212,7 @@ export default function NuevoManifiesto() {
 
   return (
     <form onSubmit={emitir}>
+      {retiro && <p className="aviso ok">Retiro programado de <b>{retiro.cliente}</b>{retiro.fecha ? ` para el ${retiro.fecha.split('-').reverse().join('/')}` : ''}: ya están puestos el cliente, la dirección, el camión, el chofer y las corrientes. Revisalos antes de emitir.</p>}
       <p><Link to="/manifiestos">Volver a manifiestos</Link></p>
       <h1>Nuevo manifiesto</h1>
       <p className="sub">{esAzul ? 'Se cargan las secciones 1, 2, 4 y 5 y se imprimen sobre el formulario azul. La sección 3 (residuos) se carga al entrar a planta.' : 'Manifiesto de otro transportista (formulario rosa): se registra con el número de su formulario. Los residuos se cargan al entrar a planta.'}</p>

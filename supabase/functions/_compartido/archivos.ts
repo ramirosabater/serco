@@ -27,9 +27,9 @@ export function tipoArchivo(b: Uint8Array): { ext: string; mime: string } | null
   return null
 }
 
-/** Rutas permitidas: manifiestos/…, manifiestos-nacion/…, certificados/…, habilitaciones/… (sin "..") */
+/** Rutas permitidas: manifiestos/…, manifiestos-nacion/…, certificados/…, habilitaciones/…, seguridad/… (sin "..") */
 export function rutaValida(ruta: string) {
-  return /^(manifiestos|manifiestos-nacion|certificados|habilitaciones)\/[A-Za-z0-9 ._\/-]{1,200}$/.test(ruta) && !ruta.includes('..') && !ruta.includes('//')
+  return /^(manifiestos|manifiestos-nacion|certificados|habilitaciones|seguridad)\/[A-Za-z0-9 ._\/-]{1,200}$/.test(ruta) && !ruta.includes('..') && !ruta.includes('//')
 }
 
 // ------------------------------------------------------------------ Google Drive

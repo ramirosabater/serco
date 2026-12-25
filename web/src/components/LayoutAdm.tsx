@@ -5,11 +5,12 @@ import { supabase } from '../lib/supabase'
 import { modulosDe, recordar } from '../lib/modulos'
 
 // Encabezado del módulo de administración. Los números marcan lo que espera acción:
-// solicitudes por aprobar, órdenes por recibir, facturas de proveedores vencidas y liquidaciones sin facturar.
+// solicitudes por aprobar, órdenes por recibir, facturas de proveedores vencidas, liquidaciones sin facturar
+// y clientes con facturas vencidas.
 export default function LayoutAdm() {
   const { perfil, salir } = useAuth()
   const { pathname } = useLocation()
-  const [n, setN] = useState({ solicitudes: 0, ordenes: 0, vencidas: 0, borradores: 0 })
+  const [n, setN] = useState({ solicitudes: 0, ordenes: 0, vencidas: 0, borradores: 0, cobrar: 0 })
   const [cambios, setCambios] = useState(0)
   const aprueba = perfil?.rol === 'admin' || !!perfil?.aprueba_compras
 
@@ -21,7 +22,8 @@ export default function LayoutAdm() {
       supabase.from('adm_ordenes_compra').select('id', { count: 'exact', head: true }).in('estado', ['emitida', 'recibida_parcial']),
       supabase.from('adm_facturas_proveedor_saldo').select('id', { count: 'exact', head: true }).eq('estado', 'vencida'),
       supabase.from('adm_liquidaciones').select('id', { count: 'exact', head: true }).eq('estado', 'borrador'),
-    ]).then(([a, b, c, d]) => setN({ solicitudes: a.count ?? 0, ordenes: b.count ?? 0, vencidas: c.count ?? 0, borradores: d.count ?? 0 }))
+      supabase.from('adm_cuenta_clientes').select('generador_id', { count: 'exact', head: true }).gt('vencido', 0.01),
+    ]).then(([a, b, c, d, e]) => setN({ solicitudes: a.count ?? 0, ordenes: b.count ?? 0, vencidas: c.count ?? 0, borradores: d.count ?? 0, cobrar: e.count ?? 0 }))
   }, [pathname, cambios, aprueba])
 
   const b = (x: number) => (x ? <span className="badge">{x}</span> : null)
@@ -37,6 +39,7 @@ export default function LayoutAdm() {
           <NavLink to="/administracion/proveedores" title="Proveedores, sus facturas y pagos (las vencidas)">Proveedores{b(n.vencidas)}</NavLink>
           <NavLink to="/administracion/facturacion" title="Liquidaciones sin facturar">Facturación{b(n.borradores)}</NavLink>
           <NavLink to="/administracion/facturas" title="Facturas electrónicas emitidas">Facturas</NavLink>
+          <NavLink to="/administracion/cobranzas" title="Cuenta corriente de los clientes (los que tienen facturas vencidas)">Cobranzas{b(n.cobrar)}</NavLink>
           <NavLink to="/administracion/precios">Precios</NavLink>
         </nav>
         <div className="usuario">

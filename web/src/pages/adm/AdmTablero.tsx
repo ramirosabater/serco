@@ -19,6 +19,7 @@ export default function AdmTablero() {
   const [sinLiq, setSinLiq] = useState<SinLiq[] | null>(null)
   const [facturado, setFacturado] = useState({ mes: 0, cant: 0 })
   const [porRecibir, setPorRecibir] = useState(0)
+  const [cobrar, setCobrar] = useState({ saldo: 0, vencido: 0 })
 
   useEffect(() => {
     supabase.from('adm_solicitudes').select('id, fecha, area, motivo, urgencia, estado').in('estado', aprueba ? ['pendiente', 'aprobada'] : ['aprobada', 'pendiente']).order('urgencia', { ascending: false }).order('fecha').limit(10)
@@ -27,6 +28,7 @@ export default function AdmTablero() {
     supabase.from('adm_facturas_proveedor_saldo').select('id, proveedor, proveedor_id, tipo, punto_venta, numero, vencimiento, saldo, estado').gt('saldo', 0.01).lte('vencimiento', en7).order('vencimiento').limit(12)
       .then(({ data }) => setPorPagar((data ?? []) as FactProv[]))
     supabase.from('adm_cuenta_proveedores').select('saldo').then(({ data }) => setDeuda((data ?? []).reduce((s, x) => s + Number(x.saldo), 0)))
+    supabase.from('adm_cuenta_clientes').select('saldo, vencido').then(({ data }) => setCobrar((data ?? []).reduce((a, x) => ({ saldo: a.saldo + Math.max(Number(x.saldo), 0), vencido: a.vencido + Number(x.vencido) }), { saldo: 0, vencido: 0 })))
     supabase.from('adm_ordenes_compra').select('id', { count: 'exact', head: true }).in('estado', ['emitida', 'recibida_parcial']).then(({ count }) => setPorRecibir(count ?? 0))
     const [d] = rangoMes(hoy.slice(0, 7))
     supabase.from('adm_facturas').select('tipo_cbte, total').eq('estado', 'autorizada').eq('ambiente', 'produccion').gte('fecha', d).then(({ data }) => {
@@ -42,13 +44,14 @@ export default function AdmTablero() {
   return (
     <>
       <h1>Administración</h1>
-      <p className="sub">Compras por aprobar, pagos que vencen y retiros que falta facturar.</p>
-      <div className="grid k4">
+      <p className="sub">Compras por aprobar, pagos que vencen, lo que hay que cobrar y los retiros que falta facturar.</p>
+      <div className="grid k5">
         <Link to="/administracion/solicitudes" className={`card kpi ${aprueba && sol.some((s) => s.estado === 'pendiente') ? 'alerta' : ''}`}>
           <div className="v">{sol.filter((s) => s.estado === (aprueba ? 'pendiente' : 'aprobada')).length}</div>
           <div className="l">{aprueba ? 'solicitudes de compra por aprobar' : 'solicitudes aprobadas para comprar'}</div></Link>
         <Link to="/administracion/ordenes" className="card kpi"><div className="v">{porRecibir}</div><div className="l">órdenes de compra por recibir</div></Link>
         <Link to="/administracion/proveedores" className={`card kpi ${vencidas.length ? 'alerta' : ''}`}><div className="v">{pesos(deuda)}</div><div className="l">se les debe a proveedores{vencidas.length ? ` · ${vencidas.length} facturas vencidas` : ''}</div></Link>
+        <Link to="/administracion/cobranzas" className={`card kpi ${cobrar.vencido > 0.01 ? 'alerta' : ''}`}><div className="v">{pesos(cobrar.saldo)}</div><div className="l">a cobrar de clientes{cobrar.vencido > 0.01 ? ` · ${pesos(cobrar.vencido)} vencido` : ''}</div></Link>
         <Link to="/administracion/facturas" className="card kpi"><div className="v">{pesos(facturado.mes)}</div><div className="l">facturado este mes ({facturado.cant} facturas)</div></Link>
       </div>
 

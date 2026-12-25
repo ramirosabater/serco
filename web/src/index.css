@@ -694,3 +694,53 @@ body.modo-factura { background: #fff; }
 .factura .f-pie div { display: flex; flex-direction: column; gap: 1mm; }
 .factura .marca-prueba { position: absolute; top: 95mm; left: 0; right: 0; text-align: center; font-size: 30pt; font-weight: 800; color: rgba(200, 30, 30, 0.18); transform: rotate(-18deg); pointer-events: none; }
 @media print { @page { size: A4; margin: 10mm; } .factura { margin: 0; width: auto; } }
+
+/* Cobranzas */
+.txt-bad { color: var(--bad); }
+.fila-form { align-items: flex-end; border-bottom: 1px dashed var(--line); padding-bottom: 8px; }
+.fila-form .campo { min-width: 140px; }
+.resumen-cobro { background: var(--acc-soft); border-radius: 10px; padding: 10px 14px; margin: 0; }
+.factura .recibo-suma { border: 1px solid #333; border-top: 0; padding: 3mm 4mm; margin: 0; }
+.factura .recibo-firma { display: flex; justify-content: flex-end; margin-top: 22mm; }
+.factura .recibo-firma span { border-top: 1px solid #333; padding-top: 1mm; width: 70mm; text-align: center; font-size: 9pt; }
+.factura.recibo .f-letra span { text-align: center; font-size: 6.5pt; }
+
+/* Programación de retiros */
+.semana-retiros { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 12px 0 6px; }
+.semana-retiros button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-weight: 400; border-radius: 10px; }
+.semana-retiros button b { font-size: 18px; }
+.semana-retiros button span { font-size: 12px; color: var(--mute); text-transform: capitalize; }
+.semana-retiros button.sel { background: var(--acc-soft); border-color: var(--acc); }
+.grupo-camion { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.orden-btns { display: inline-flex; flex-direction: column; margin-right: 6px; vertical-align: middle; }
+.orden-btns button { padding: 0 4px; font-size: 10px; line-height: 1.2; }
+tr.apagada td { opacity: .55; }
+.factura.hoja-ruta .hr-cab { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6mm; align-items: center; border: 1px solid #333; padding: 3mm 4mm; }
+.factura.hoja-ruta .hr-cab img { height: 13mm; }
+.factura.hoja-ruta .hr-cab div { display: flex; flex-direction: column; gap: 1mm; }
+.factura.hoja-ruta .hr-cab figure { margin: 0; text-align: center; font-size: 7pt; }
+.factura.hoja-ruta .hr-cab figure img { width: 24mm; height: 24mm; }
+.factura.hoja-ruta .f-items td { vertical-align: top; height: 16mm; }
+.factura.hoja-ruta .f-items td:nth-child(6), .factura.hoja-ruta .f-items td:nth-child(7) { width: 20mm; border-left: 1px solid #ccc; }
+.factura .hr-lineas { height: 30mm; background: repeating-linear-gradient(#fff 0 9mm, #bbb 9mm calc(9mm + 1px)); }
+
+/* Módulo de seguridad e higiene */
+.seg { --acc: #B4530A; --acc-soft: #FBEBDD; }
+@media (prefers-color-scheme: dark) { .seg { --acc: #F0A060; --acc-soft: #3A2414; --on-acc: #1E1008; } }
+.seg .modulo-nombre { font-weight: 800; color: var(--acc); white-space: nowrap; }
+.seg main { display: block; }
+.seg .aviso + .grid, .seg .aviso + .card, .seg .aviso + form { margin-top: 14px; }
+@media print { .seg header.top { display: none !important; } .seg main { padding: 0; } }
+.checklist-items { display: flex; flex-direction: column; gap: 6px; }
+.checklist-items .ci { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; }
+.checklist-items .ci .opc { display: inline-flex; gap: 4px; }
+.checklist-items .ci .opc button { padding: 4px 10px; font-size: 13px; }
+.checklist-items .ci .opc button.sel-ok { background: var(--acc-soft); border-color: #0B8A22; color: #0B8A22; }
+.checklist-items .ci .opc button.sel-mal { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+.checklist-items .ci .opc button.sel-na { background: var(--chip); }
+.checklist-items .ci .det { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 160px; gap: 6px; }
+.dias-sin { font-size: 44px; font-weight: 800; color: var(--acc); line-height: 1; }
+.chips-personas { display: flex; flex-wrap: wrap; gap: 6px; max-height: 260px; overflow: auto; }
+.chips-personas label { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+.chips-personas label.on { background: var(--acc-soft); border-color: var(--acc); }
+.constancia .f-items td { height: 9mm; }

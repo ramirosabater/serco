@@ -19,11 +19,15 @@ const QUE: [string, string][] = [
   ['mant_proveedores', 'Proveedores'],
   ['adm_solicitudes', 'Administración: solicitudes de compra'], ['adm_ordenes_compra', 'Administración: órdenes de compra'], ['adm_recepciones', 'Administración: recepciones'],
   ['adm_facturas_proveedor', 'Administración: facturas de proveedores'], ['adm_pagos', 'Administración: pagos'], ['adm_precios', 'Administración: precios'],
-  ['adm_liquidaciones', 'Administración: liquidaciones'], ['adm_facturas', 'Administración: facturas emitidas'],
+  ['adm_liquidaciones', 'Administración: liquidaciones'], ['adm_facturas', 'Administración: facturas emitidas'], ['adm_cobros', 'Administración: recibos de cobro'],
+  ['retiros', 'Programación de retiros'], ['retiros_frecuencias', 'Retiros con frecuencia fija'],
+  ['syh_personas', 'Seguridad e higiene: personal'], ['syh_epp_entregas', 'Seguridad e higiene: entregas de EPP'], ['syh_capacitaciones', 'Seguridad e higiene: capacitaciones'],
+  ['syh_accidentes', 'Seguridad e higiene: accidentes'], ['syh_examenes', 'Seguridad e higiene: exámenes médicos'], ['syh_inspecciones', 'Seguridad e higiene: inspecciones'],
+  ['syh_elementos', 'Seguridad e higiene: matafuegos y elementos'], ['syh_seguros', 'Seguridad e higiene: seguros'],
 ]
 /** Los registros de mantenimiento: la base devuelve el nombre de la tabla; acá se muestra legible y con enlace */
 function queMant(f: Fila) {
-  if (!/^(mant|adm)_/.test(f.tabla) || f.que !== f.tabla) return { que: f.que, enlace: f.enlace }
+  if (!/^(mant|adm|syh)_|^retiros/.test(f.tabla) || f.que !== f.tabla) return { que: f.que, enlace: f.enlace }
   const d: Record<string, unknown> = Object.fromEntries(Object.entries(f.cambios ?? {}).map(([k, v]) => [k, v?.[1] ?? v?.[0]]))
   const t: Record<string, [string, string | null]> = {
     mant_vehiculos: [`Vehículo ${d.dominio ?? ''}`, `/mantenimiento/vehiculos/${f.registro}`],
@@ -48,6 +52,20 @@ function queMant(f: Fila) {
     adm_liquidaciones: [`Liquidación Nº ${f.registro}`, `/administracion/facturacion/${f.registro}`],
     adm_liquidacion_items: ['Renglón de una liquidación', d.liquidacion_id ? `/administracion/facturacion/${d.liquidacion_id}` : null],
     adm_facturas: ['Factura electrónica', `/administracion/facturas/${f.registro}/imprimir`],
+    adm_cobros: [`Recibo${d.numero ? ` Nº ${d.numero}` : ''}`, `/administracion/recibos/${f.registro}/imprimir`],
+    adm_cobro_valores: ['Valor de un recibo', null], adm_cobro_retenciones: ['Retención de un recibo', null], adm_cobro_facturas: ['Factura cancelada con un recibo', null],
+    retiros: [`Retiro${d.fecha ? ` del ${String(d.fecha).split('-').reverse().join('/')}` : ''}`, d.fecha ? `/retiros?dia=${d.fecha}` : '/retiros'],
+    retiros_frecuencias: ['Frecuencia fija de retiro', '/retiros/frecuencias'],
+    syh_personas: [`Persona ${d.nombre ?? ''}`, `/seguridad/personal/${f.registro}`],
+    syh_epp_entregas: ['Entrega de EPP', d.persona_id ? `/seguridad/personal/${d.persona_id}` : '/seguridad/epp'],
+    syh_epp_entrega_items: ['Elemento de una entrega de EPP', '/seguridad/epp'], syh_epp_elementos: ['Catálogo de EPP', '/seguridad/epp'],
+    syh_capacitaciones: ['Capacitación', `/seguridad/capacitaciones/${f.registro}`], syh_capacitacion_asistentes: ['Asistente de una capacitación', d.capacitacion_id ? `/seguridad/capacitaciones/${d.capacitacion_id}` : null],
+    syh_temas: ['Tema de capacitación', '/seguridad/capacitaciones'],
+    syh_accidentes: ['Accidente o incidente', `/seguridad/accidentes/${f.registro}`],
+    syh_examenes: ['Examen médico', d.persona_id ? `/seguridad/personal/${d.persona_id}` : '/seguridad/salud'], syh_seguros: ['Seguro', '/seguridad/salud'],
+    syh_checklists: ['Lista de control', '/seguridad/inspecciones'], syh_inspecciones: ['Inspección', `/seguridad/inspecciones/${f.registro}`],
+    syh_inspeccion_items: ['Punto de una inspección', d.inspeccion_id ? `/seguridad/inspecciones/${d.inspeccion_id}` : null],
+    syh_elementos: ['Matafuego o elemento', '/seguridad/elementos'],
   }
   const x = t[f.tabla]
   return x ? { que: x[0], enlace: x[1] } : { que: f.que, enlace: f.enlace }

@@ -6,8 +6,12 @@
 //  4. A los choferes, el pedido del certificado nuevo de lo que vence (solo si el parámetro pedir_certificados_auto es "si").
 //  5. Solo con {"solo":"semanal"} (tarea de los viernes 17 h): la foto de la semana (parámetro mails_resumen_semanal).
 //     Un admin se la manda a sí mismo, o con {"a_todos":true} a los destinatarios del parámetro.
+//  6. Con {"solo":"cobranzas"} (tarea de lunes a viernes 9:30): aviso de facturas vencidas a los clientes.
+//     Desde la cuenta de un cliente, {"solo":"cobranzas","generador_id":N} (y "prueba":true para recibirlo uno mismo):
+//     lo puede pedir quien entra a administración con rol de operador.
 import { cerrarPedidosViejos, pedirCertificados } from '../_compartido/pedidos.ts'
 import { fotoSemanal } from '../_compartido/semanal.ts'
+import { avisarCliente, avisarCobranzas } from '../_compartido/cobranzas.ts'
 import { admin, cors, enviarMail, env, esc, faltaMail, fd, fnum, json, plantilla, quienLlama } from '../_compartido/comun.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
@@ -143,9 +147,27 @@ async function pedidosChoferes(db: SupabaseClient) {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const quien = await quienLlama(req)
-  if (!quien || (quien.tipo === 'usuario' && quien.rol !== 'admin')) return json({ error: 'No autorizado' }, 401)
-  const body = await req.json().catch(() => ({})) as { solo?: 'certificados' | 'vencimientos' | 'producto' | 'pedidos' | 'prueba' | 'semanal'; resumen?: boolean; prueba?: boolean; a_todos?: boolean }
+  if (!quien) return json({ error: 'No autorizado' }, 401)
+  const body = await req.json().catch(() => ({})) as { solo?: 'certificados' | 'vencimientos' | 'producto' | 'pedidos' | 'prueba' | 'semanal' | 'cobranzas'; resumen?: boolean; prueba?: boolean; a_todos?: boolean; generador_id?: number }
   const db = admin()
+  // Cobranzas: la tarea diaria (clave de servicio) o el aviso a un cliente desde su cuenta
+  if (body.solo === 'cobranzas') {
+    try {
+      if (quien.tipo === 'servicio' && !body.generador_id) return json(await avisarCobranzas(db))
+      if (quien.tipo === 'usuario') {
+        const { data: p } = await db.from('perfiles').select('rol, modulos').eq('id', quien.id).maybeSingle()
+        const puede = p && (p.rol === 'admin' || (p.rol === 'operador' && (p.modulos ?? []).includes('administracion')))
+        if (!puede) return json({ error: 'Tu usuario no puede mandar avisos de cobranza.' }, 403)
+      }
+      if (!body.generador_id) return json({ error: 'Falta el cliente.' }, 400)
+      if (faltaMail()) return json({ error: faltaMail() }, 400)
+      const r = await avisarCliente(db, Number(body.generador_id), body.prueba && quien.tipo === 'usuario' ? quien.email : null)
+      return json(r, 'error' in r ? 400 : 200)
+    } catch (e) {
+      return json({ error: String((e as Error).message ?? e) }, 500)
+    }
+  }
+  if (quien.tipo === 'usuario' && quien.rol !== 'admin') return json({ error: 'No autorizado' }, 401)
   // Mail de prueba al administrador que lo pide (para verificar que Resend está bien configurado)
   if (body.solo === 'prueba') {
     const para = quien.tipo === 'usuario' ? quien.email : null

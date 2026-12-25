@@ -6,7 +6,7 @@ export type Rol = 'admin' | 'operador' | 'consulta' | 'cliente'
 export type UM = 'KGS' | 'LTS' | 'MS3'
 export type EstadoResiduo = 'almacenado' | 'en_transito' | 'disposicion_final'
 
-export type Modulo = 'residuos' | 'mantenimiento' | 'administracion'
+export type Modulo = 'residuos' | 'mantenimiento' | 'administracion' | 'seguridad'
 export interface Perfil { id: string; nombre: string; rol: Rol; activo: boolean; modulos?: Modulo[] | null; aprueba_compras?: boolean | null }
 
 export interface Item {

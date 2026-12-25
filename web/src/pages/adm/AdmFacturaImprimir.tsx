@@ -13,7 +13,7 @@ const LETRA: Record<number, string> = { 1: 'A', 3: 'A', 6: 'B', 8: 'B', 11: 'C',
 const unidad = (u: string | null) => (u === 'KGS' ? 'kg' : u === 'LTS' ? 'l' : u === 'MS3' ? 'm³' : u ?? '')
 
 // Factura electrónica impresa (A4), con el QR y el CAE que exige ARCA.
-export default function AdmFacturaImprimir() {
+export default function AdmFacturaImprimir({ volver = '/administracion/facturas' }: { volver?: string }) {
   const { id } = useParams()
   const [f, setF] = useState<Fact | null | undefined>(undefined)
   const [items, setItems] = useState<Item[]>([])
@@ -39,7 +39,7 @@ export default function AdmFacturaImprimir() {
 
   useEffect(() => { document.body.classList.add('modo-factura'); return () => document.body.classList.remove('modo-factura') }, [])
   if (f === undefined) return <p className="cargando" style={{ padding: 28 }}>Cargando…</p>
-  if (f === null) return <p style={{ padding: 28 }}>No existe esa factura autorizada. <Link to="/administracion/facturas">Volver</Link></p>
+  if (f === null) return <p style={{ padding: 28 }}>No existe esa factura autorizada. <Link to={volver}>Volver</Link></p>
   const letra = LETRA[f.tipo_cbte], discrimina = letra === 'A'
   const titulo = CBTE[f.tipo_cbte].replace(/ [ABC]$/, '').toUpperCase()
   const porIva = (n: number | null) => (n == null ? null : discrimina ? n : Math.round(n * (1 + Number(f.alicuota_iva) / 100) * 100) / 100)
@@ -47,7 +47,7 @@ export default function AdmFacturaImprimir() {
   return (
     <>
       <div className="no-imprimir barra-factura">
-        <Link to="/administracion/facturas">← Facturas emitidas</Link>
+        <Link to={volver}>{volver === '/administracion/facturas' ? '← Facturas emitidas' : '← Volver'}</Link>
         <button className="pri" onClick={() => window.print()}>Imprimir o guardar en PDF</button>
         {f.ambiente !== 'produccion' && <span className="ambiente-prueba">Comprobante de prueba (homologación): no tiene validez fiscal</span>}
       </div>

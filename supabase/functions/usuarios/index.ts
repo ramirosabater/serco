@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
     id = u.id; yaTenia = true
   } else id = data.user.id
   // Módulos a los que entra (residuos, mantenimiento); si no vienen, el de siempre
-  const modulos = Array.isArray(p.modulos) ? p.modulos.filter((m) => ['residuos', 'mantenimiento', 'administracion'].includes(m)) : []
+  const modulos = Array.isArray(p.modulos) ? p.modulos.filter((m) => ['residuos', 'mantenimiento', 'administracion', 'seguridad'].includes(m)) : []
   const { error: e1 } = await db.from('perfiles').upsert({ id, nombre, email, rol: p.rol, activo: true, ...(modulos.length ? { modulos } : {}) })
   if (e1) return json({ error: `Se invitó pero no se pudo crear el perfil: ${e1.message}` }, 500)
   if (generadores.length) {

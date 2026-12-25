@@ -17,6 +17,7 @@ import NacionDetalle from './pages/NacionDetalle'
 import Configuracion from './pages/Configuracion'
 import Logs from './pages/Logs'
 import { PortalRetiros, PortalCertificados } from './pages/Portal'
+import { PortalCuenta, PortalPedirRetiro } from './pages/PortalExtra'
 import ElegirClave from './auth/ElegirClave'
 import SubirCertificado from './pages/SubirCertificado'
 import Privacidad from './pages/Privacidad'
@@ -50,6 +51,23 @@ import AdmLiquidacion from './pages/adm/AdmLiquidacion'
 import AdmFacturas from './pages/adm/AdmFacturas'
 import AdmFacturaImprimir from './pages/adm/AdmFacturaImprimir'
 import AdmPrecios from './pages/adm/AdmPrecios'
+import AdmCobranzas from './pages/adm/AdmCobranzas'
+import AdmCuentaCliente from './pages/adm/AdmCuentaCliente'
+import AdmReciboImprimir from './pages/adm/AdmReciboImprimir'
+import Retiros from './pages/retiros/Retiros'
+import RetirosFrecuencias from './pages/retiros/RetirosFrecuencias'
+import HojaRuta from './pages/retiros/HojaRuta'
+import LayoutSyh from './components/LayoutSyh'
+import SyhTablero from './pages/syh/SyhTablero'
+import SyhPersonal from './pages/syh/SyhPersonal'
+import SyhPersona from './pages/syh/SyhPersona'
+import SyhEpp from './pages/syh/SyhEpp'
+import SyhConstancia from './pages/syh/SyhConstancia'
+import SyhCapacitaciones, { SyhCapacitacion } from './pages/syh/SyhCapacitaciones'
+import SyhAccidentes, { SyhAccidente } from './pages/syh/SyhAccidentes'
+import SyhSalud from './pages/syh/SyhSalud'
+import SyhInspecciones, { SyhInspeccion } from './pages/syh/SyhInspecciones'
+import SyhElementos from './pages/syh/SyhElementos'
 
 /** Muestra la pantalla solo si el usuario entra a ese módulo; si no, lo lleva a la pantalla de módulos */
 function ConModulo({ m, mods, children }: { m: Modulo; mods: Modulo[]; children: ReactNode }) {
@@ -90,9 +108,13 @@ function Rutas() {
   if (!perfil) return <Ingreso />
   if (perfil.rol === 'cliente') return (
     <Routes>
+      <Route path="portal/facturas/:id/imprimir" element={<AdmFacturaImprimir volver="/portal/cuenta" />} />
+      <Route path="portal/recibos/:id/imprimir" element={<AdmReciboImprimir volver="/portal/cuenta" />} />
       <Route element={<Layout />}>
         <Route path="portal" element={<PortalRetiros />} />
         <Route path="portal/certificados" element={<PortalCertificados />} />
+        <Route path="portal/pedir-retiro" element={<PortalPedirRetiro />} />
+        <Route path="portal/cuenta" element={<PortalCuenta />} />
         <Route path="manifiestos/:id" element={<ManifiestoDetalle />} />
         <Route path="*" element={<Navigate to="/portal" replace />} />
       </Route>
@@ -113,7 +135,24 @@ function Rutas() {
         <Route path="proveedores" element={<MantProveedores />} />
         <Route path="*" element={<p>No existe esta página. <Link to="/mantenimiento">Ir al tablero de mantenimiento</Link></p>} />
       </Route>
+      <Route path="seguridad/personal/:id/constancia" element={<ConModulo m="seguridad" mods={mods}><SyhConstancia /></ConModulo>} />
+      <Route path="seguridad" element={<ConModulo m="seguridad" mods={mods}><LayoutSyh /></ConModulo>}>
+        <Route index element={<SyhTablero />} />
+        <Route path="personal" element={<SyhPersonal />} />
+        <Route path="personal/:id" element={<SyhPersona />} />
+        <Route path="epp" element={<SyhEpp />} />
+        <Route path="capacitaciones" element={<SyhCapacitaciones />} />
+        <Route path="capacitaciones/:id" element={<SyhCapacitacion />} />
+        <Route path="accidentes" element={<SyhAccidentes />} />
+        <Route path="accidentes/:id" element={<SyhAccidente />} />
+        <Route path="salud" element={<SyhSalud />} />
+        <Route path="inspecciones" element={<SyhInspecciones />} />
+        <Route path="inspecciones/:id" element={<SyhInspeccion />} />
+        <Route path="elementos" element={<SyhElementos />} />
+        <Route path="*" element={<p>No existe esta página. <Link to="/seguridad">Ir al tablero de seguridad e higiene</Link></p>} />
+      </Route>
       <Route path="administracion/facturas/:id/imprimir" element={<ConModulo m="administracion" mods={mods}><AdmFacturaImprimir /></ConModulo>} />
+      <Route path="administracion/recibos/:id/imprimir" element={<ConModulo m="administracion" mods={mods}><AdmReciboImprimir /></ConModulo>} />
       <Route path="administracion" element={<ConModulo m="administracion" mods={mods}><LayoutAdm /></ConModulo>}>
         <Route index element={<AdmTablero />} />
         <Route path="solicitudes" element={<AdmSolicitudes />} />
@@ -125,10 +164,15 @@ function Rutas() {
         <Route path="facturacion/:id" element={<AdmLiquidacion />} />
         <Route path="facturas" element={<AdmFacturas />} />
         <Route path="precios" element={<AdmPrecios />} />
+        <Route path="cobranzas" element={<AdmCobranzas />} />
+        <Route path="cobranzas/:id" element={<AdmCuentaCliente />} />
         <Route path="*" element={<p>No existe esta página. <Link to="/administracion">Ir al tablero de administración</Link></p>} />
       </Route>
+      <Route path="retiros/hoja" element={res(<HojaRuta />)} />
       <Route element={res(<Layout />)}>
         <Route index element={<Tablero />} />
+        <Route path="retiros" element={<Retiros />} />
+        <Route path="retiros/frecuencias" element={<RetirosFrecuencias />} />
         <Route path="manifiestos" element={<Manifiestos />} />
         <Route path="manifiestos/nuevo" element={<NuevoManifiesto />} />
         <Route path="manifiestos/:id" element={<ManifiestoDetalle />} />
@@ -143,6 +187,8 @@ function Rutas() {
         <Route path="certificados-serco/:numero" element={<ImprimirCertificadoSerco />} />
         <Route path="vista-cliente" element={<PortalRetiros />} />
         <Route path="vista-cliente/certificados" element={<PortalCertificados />} />
+        <Route path="vista-cliente/pedir-retiro" element={<PortalPedirRetiro />} />
+        <Route path="vista-cliente/cuenta" element={<PortalCuenta />} />
         <Route path="reportes" element={<Navigate to="/reportes/producto" replace />} />
         <Route path="reportes/:tipo" element={<Reportes />} />
         <Route path="vencimientos" element={<Vencimientos />} />

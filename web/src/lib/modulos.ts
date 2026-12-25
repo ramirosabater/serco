@@ -9,7 +9,9 @@ export const MODULOS: InfoModulo[] = [
   { id: 'mantenimiento', titulo: 'Mantenimiento vehicular', icono: '🔧', inicio: '/mantenimiento', color: '#2F4F9E',
     texto: 'Vehículos, service por km o por fecha, órdenes de trabajo, km y combustible, repuestos y proveedores.' },
   { id: 'administracion', titulo: 'Administración', icono: '🧾', inicio: '/administracion', color: '#7A3E9D',
-    texto: 'Compras (solicitudes, órdenes, recepciones), facturas y pagos a proveedores, y facturación de los retiros.' },
+    texto: 'Compras, facturas y pagos a proveedores, facturación de los retiros y cobranzas.' },
+  { id: 'seguridad', titulo: 'Seguridad e higiene', icono: '🦺', inicio: '/seguridad', color: '#B4530A',
+    texto: 'Personal, entrega de EPP, capacitaciones, accidentes e incidentes, exámenes médicos y ART, inspecciones y matafuegos.' },
 ]
 
 export function modulosDe(p: Perfil | null): Modulo[] {

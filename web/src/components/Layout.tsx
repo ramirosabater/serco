@@ -36,6 +36,7 @@ export default function Layout() {
   const [esperando, setEsperando] = useState(0)
   const [porIngresar, setPorIngresar] = useState(0)
   const [certCliente, setCertCliente] = useState(0)
+  const [pedidosRetiro, setPedidosRetiro] = useState(0)
   const [abierto, setAbierto] = useState<string | null>(null)
   const { pathname, search } = useLocation()
   const nav = useRef<HTMLElement>(null)
@@ -57,6 +58,8 @@ export default function Layout() {
       .then(({ count }) => setPorIngresar(count ?? 0))
     supabase.from('certificados_serco_pendientes').select('generador_id', { count: 'exact', head: true })
       .then(({ count }) => setCertCliente(count ?? 0))
+    supabase.from('retiros').select('id', { count: 'exact', head: true }).eq('estado', 'pedido')
+      .then(({ count }) => setPedidosRetiro(count ?? 0))
   }, [pathname, search, perfil?.rol])
 
   useEffect(() => {
@@ -117,6 +120,8 @@ export default function Layout() {
           {perfil?.rol === 'cliente' ? <>
             <NavLink to="/portal" end>Mis retiros</NavLink>
             <NavLink to="/portal/certificados">Certificados</NavLink>
+            <NavLink to="/portal/pedir-retiro">Pedir un retiro</NavLink>
+            <NavLink to="/portal/cuenta">Mi cuenta</NavLink>
           </> : <>
           {grupos.slice(0, 1).map((g) => <NavLink key={g.t} to={g.to!} end>{g.t}</NavLink>)}
           <span className="circuito" role="group" aria-label="Circuito de un residuo, paso a paso">
@@ -125,6 +130,7 @@ export default function Layout() {
                 <span className="num" aria-hidden="true">{p.n}</span>{p.t}{p.espera ? <span className="badge">{p.espera}</span> : null}
               </Link>))}
           </span>
+          <NavLink to="/retiros" title="Programación de retiros: pedidos de los clientes, frecuencias y hoja de ruta">Retiros{pedidosRetiro ? <span className="badge">{pedidosRetiro}</span> : null}</NavLink>
           {grupos.slice(1).map((g) => g.to
             ? <NavLink key={g.t} to={g.to} end>{g.t}</NavLink>
             : <Desplegable key={g.t} g={{ ...g, items: g.items!.filter((o) => !o.admin || perfil?.rol === 'admin') }} activo={activo(g)}

@@ -15,12 +15,14 @@ export function MenuPortal() {
     <nav className="bar" aria-label="Portal" style={{ marginBottom: 18 }}>
       <NavLink to={`${base}${q}`} end className="subnav">Mis retiros</NavLink>
       <NavLink to={`${base}/certificados${q}`} className="subnav" data-ayuda="portal-tab-cert">Certificados</NavLink>
+      <NavLink to={`${base}/pedir-retiro${q}`} className="subnav">Pedir un retiro</NavLink>
+      <NavLink to={`${base}/cuenta${q}`} className="subnav">Mi cuenta</NavLink>
     </nav>
   )
 }
 
 /** La gente de Serco puede ver el portal "como" un generador: /vista-cliente?g=ID */
-function useVista() {
+export function useVista() {
   const { pathname } = useLocation()
   const [sp] = useSearchParams()
   const interno = pathname.startsWith('/vista-cliente')
@@ -28,7 +30,7 @@ function useVista() {
 }
 
 /** Barra de la vista del cliente: elegir qué generador mirar (por defecto, el que más retiros tuvo en el año) */
-function VerComo() {
+export function VerComo() {
   const { interno, g } = useVista()
   const [sp, setSp] = useSearchParams()
   const [gens, setGens] = useState<{ id: number; nombre: string; n: number }[]>([])
