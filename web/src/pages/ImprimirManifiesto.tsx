@@ -88,6 +88,49 @@ function viajeComoManifiesto(v: Viaje): Datos {
 }
 
 const RENGLONES = 7
+
+/** Dónde va cada dato (mm desde el borde superior izquierdo de la hoja). Hay dos ediciones del formulario azul:
+    "anterior" (con VEHÍCULO/ACOPLADO y CANT. ESTIMADA/CANT. REAL) y "2026" (hoja de 21,5 × 30 cm, una sola columna de cantidad),
+    medida sobre el escaneo que mandó Serco el 28/12/2026. */
+type P = [number, number, number]   // x, y, ancho
+interface Modelo {
+  nombre: string; guia: string | null
+  gen: P[]; transpVto: P; op: P[]; ajusteNombre: number   // nombre, CUIT, RPGyOSP, vigencia
+  veh: P[]; chofer: P[]; ajusteChofer: number              // tipo, dominio, Nº reg., vigencia · nombre, licencia, vigencia
+  filaY: number; paso: number                                  // sección 3: centro del primer renglón y distancia entre renglones
+  contenedor: P; estimada: P | null; cantidad: P; desc: [number, number]; um: P; fisico: P; corriente: P
+  instr: [number, number, number[]]                            // x, ancho, y de inhalación / dérmica / oral
+  peligros: [number, number][]; si: number; no: number; instructivos: number[]
+  certGen: P; certTitulo: P; certTransp: P
+  recFecha: P; recSitio: P; entrega: P; ajusteSitio: number
+}
+const MODELOS: Record<'anterior' | 'nuevo', Modelo> = {
+  anterior: {
+    nombre: 'Modelo anterior (con VEHÍCULO y ACOPLADO)', guia: '/formulario-azul.jpg',
+    gen: [[85.5, 60.6, 25.5], [112, 60.9, 26], [139.5, 60.9, 26], [167, 60.9, 26]], transpVto: [167, 65.4, 26],
+    op: [[85.5, 69.7, 25.5], [112, 70, 26], [139.5, 70, 26], [167, 70, 26]], ajusteNombre: 20,
+    veh: [[67, 87.6, 45], [114, 87.6, 22], [138.5, 87.6, 26], [167, 87.6, 26]], chofer: [[41, 98.2, 53], [115, 100.2, 26], [160, 98.2, 32]], ajusteChofer: 999,
+    filaY: 117.8, paso: 4.2,
+    contenedor: [18, 0, 15.5], estimada: [36, 0, 25], cantidad: [64.5, 0, 19.5], desc: [85.5, 26], um: [112.5, 0, 22], fisico: [136, 0, 26], corriente: [163.5, 0, 29],
+    instr: [67, 40, [158, 162.5, 166.8]],
+    peligros: [[136.6, 157.2], [168.5, 156.9], [128.4, 161.5], [182.3, 161.3]], si: 148.5, no: 176.5, instructivos: [178.7, 186.5, 194.3, 202.2, 210.1],
+    certGen: [152, 228.8, 40], certTitulo: [110, 236.4, 38], certTransp: [152, 236.4, 40],
+    recFecha: [19, 268.8, 64], recSitio: [19, 272.8, 66], entrega: [87, 273, 60], ajusteSitio: 44,
+  },
+  nuevo: {
+    nombre: 'Modelo 2026 (hoja de 21,5 × 30 cm)', guia: null,
+    gen: [[42.5, 54, 64], [109, 54, 39], [151, 54, 21], [174.5, 54, 24]], transpVto: [174.5, 59.3, 24],
+    op: [[42.5, 64.7, 64], [109, 64.7, 39], [151, 64.7, 21], [174.5, 64.7, 24]], ajusteNombre: 36,
+    veh: [[61, 81.8, 30], [94, 81.8, 34], [131.5, 81.8, 32], [166, 81.8, 32]], chofer: [[31, 90.6, 43], [93, 90.8, 43], [157, 89.8, 40]], ajusteChofer: 26,
+    filaY: 110.7, paso: 5.07,
+    contenedor: [12.5, 0, 28], estimada: null, cantidad: [43, 0, 17.5], desc: [62.5, 66], um: [132, 0, 12], fisico: [146, 0, 23], corriente: [171, 0, 28],
+    instr: [70, 36, [157.5, 162.7, 167.7]],
+    peligros: [[143, 157.4], [186.2, 158.4], [139.1, 163.4], [193.8, 164]], si: 148.5, no: 179, instructivos: [179.4, 189.4, 198.4, 207.2, 216.1],
+    certGen: [165, 233.6, 34], certTitulo: [116, 239.2, 45], certTransp: [165, 239.2, 34],
+    recFecha: [61.5, 263.3, 41], recSitio: [61.5, 267.3, 41], entrega: [106, 269.2, 60], ajusteSitio: 34,
+  },
+}
+const leerModelo = (): 'anterior' | 'nuevo' => { try { return localStorage.getItem('sgrp-modelo-azul') === 'anterior' ? 'anterior' : 'nuevo' } catch { return 'nuevo' } }
 const cuitF = (c?: string | null) => (c && /^\d{11}$/.test(c) ? `${c.slice(0, 2)}-${c.slice(2, 10)}-${c.slice(10)}` : c ?? '')
 
 /** Corta un texto en renglones de hasta n caracteres, sin partir palabras */
@@ -123,11 +166,11 @@ function repartirRenglones(textos: string[], total = RENGLONES): number[] {
 }
 
 /** La letra más grande con la que la descripción entra en su espacio (26 mm de ancho y los renglones que le tocan) */
-function letraDescripcion(texto: string, renglones: number): { size: number; alto: number; entra: boolean } {
-  const alto = renglones * 4.2 - 0.6
+function letraDescripcion(texto: string, renglones: number, ancho = 26, paso = 4.2): { size: number; alto: number; entra: boolean } {
+  const alto = renglones * paso - 0.6
   const tamanos = [2.5, 2.2, 1.95, 1.75, 1.55, 1.4]
   for (const size of tamanos) {
-    const porLinea = Math.floor(26 / (size * 0.53))
+    const porLinea = Math.floor(ancho / (size * 0.53))
     if (cortar(texto, porLinea).length * size * 1.15 <= alto) return { size, alto, entra: true }
   }
   return { size: tamanos[tamanos.length - 1], alto, entra: false }
@@ -149,6 +192,8 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
   const [error, setError] = useState('')
   const [calib, setCalib] = useState<Calib>(leerCalib)
   const [guia, setGuia] = useState(true)
+  const [modelo, setModelo] = useState(leerModelo)
+  const M = MODELOS[modelo]
   const [escala, setEscala] = useState(1)
   const marco = useRef<HTMLDivElement>(null)
   const [sp] = useSearchParams()
@@ -172,6 +217,7 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
   }, [m])
 
   useEffect(() => { try { localStorage.setItem('sgrp-calib-azul', JSON.stringify(calib)) } catch { /* sin almacenamiento */ } }, [calib])
+  useEffect(() => { try { localStorage.setItem('sgrp-modelo-azul', modelo) } catch { /* sin almacenamiento */ } }, [modelo])
   // Las ciudades cargadas en los clientes y sus direcciones, para sacarlas del sitio de recolección
   useEffect(() => {
     Promise.all([supabase.from('generadores').select('ciudad').not('ciudad', 'is', null).limit(5000),
@@ -218,20 +264,22 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
   items.forEach((i, k) => {
     if (k >= reparto.length) return
     {
-      const y = 117.8 + r * 4.2
+      const y = M.filaY + r * M.paso
+      // Con una sola columna de cantidad (modelo 2026) va la real; si todavía no se pesó, la estimada
+      const cant = M.estimada ? i.cantidad : i.cantidad ?? i.cant_estimada
       if (colsMano) filas.push(
-        <F key={`t${k}`} x={18} y={y} w={15.5} t={i.contenedor ?? (i.um === 'LTS' ? 'Cisterna' : '')} c="sm" />,
-        <F key={`e${k}`} x={36} y={y} w={25} t={i.cant_estimada != null ? num(i.cant_estimada) : ''} />,
-        <F key={`q${k}`} x={64.5} y={y} w={19.5} t={i.cantidad != null ? num(i.cantidad) : ''} />)
+        <F key={`t${k}`} x={M.contenedor[0]} y={y} w={M.contenedor[2]} t={i.contenedor ?? (i.um === 'LTS' ? 'Cisterna' : '')} c="sm" />,
+        M.estimada && <F key={`e${k}`} x={M.estimada[0]} y={y} w={M.estimada[2]} t={i.cant_estimada != null ? num(i.cant_estimada) : ''} />,
+        <F key={`q${k}`} x={M.cantidad[0]} y={y} w={M.cantidad[2]} t={cant != null ? num(cant) : ''} />)
       if (colsCorriente) filas.push(
-        <F key={`u${k}`} x={112.5} y={y} w={22} t={umL(i.um)} />,
-        <F key={`f${k}`} x={136} y={y} w={26} t={i.corrientes?.estado_fisico ?? ''} c="sm" />,
-        <F key={`c${k}`} x={163.5} y={y} w={29} t={i.corrientes?.codigo} />)
+        <F key={`u${k}`} x={M.um[0]} y={y} w={M.um[2]} t={umL(i.um)} />,
+        <F key={`f${k}`} x={M.fisico[0]} y={y} w={M.fisico[2]} t={i.corrientes?.estado_fisico ?? ''} c="sm" />,
+        <F key={`c${k}`} x={M.corriente[0]} y={y} w={M.corriente[2]} t={i.corrientes?.codigo} />)
       if (colsCorriente && descs[k]) {
-        const { size, alto, entra } = letraDescripcion(descs[k], reparto[k])
+        const { size, alto, entra } = letraDescripcion(descs[k], reparto[k], M.desc[1], M.paso)
         if (!entra) abreviadas.push(i.corrientes?.codigo ?? '')
         const lh = size * 1.15, lineas = Math.max(1, Math.floor(alto / lh))   // si no entra todo, termina en "…" (sin media línea cortada)
-        filas.push(<div key={`d${k}`} className="fd desc" style={{ left: '85.5mm', top: `${y - 1.8}mm`, width: '26mm', maxHeight: `${lineas * lh}mm`, fontSize: `${size}mm`, lineHeight: `${lh}mm`, WebkitLineClamp: lineas }}>{descs[k]}</div>)
+        filas.push(<div key={`d${k}`} className="fd desc" style={{ left: `${M.desc[0]}mm`, top: `${y - 1.8}mm`, width: `${M.desc[1]}mm`, maxHeight: `${lineas * lh}mm`, fontSize: `${size}mm`, lineHeight: `${lh}mm`, WebkitLineClamp: lineas }}>{descs[k]}</div>)
       }
       r += reparto[k]
     }
@@ -241,45 +289,42 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
     <>
       {conResto && <>
       {/* 1. Datos identificatorios */}
-      <F x={85.5} y={60.6} w={25.5} t={g?.nombre} c={ajuste(g?.nombre, 20)} />
-      <F x={112} y={60.9} w={26} t={cuitF(g?.cuit)} />
-      <F x={139.5} y={60.9} w={26} t={g?.hab_mun_nro ?? ''} />
-      <F x={167} y={60.9} w={26} t={g?.hab_mun_vto ? fd(g.hab_mun_vto) : ''} />
-      <F x={167} y={65.4} w={26} t={m.transportistas?.hab_pro_vto ? fd(m.transportistas.hab_pro_vto) : ''} />
-      <F x={85.5} y={69.7} w={25.5} t={op?.nombre} c={ajuste(op?.nombre, 20)} />
-      <F x={112} y={70} w={26} t={cuitF(op?.cuit)} />
-      <F x={139.5} y={70} w={26} t={op?.hab_pro_nro ?? ''} />
-      <F x={167} y={70} w={26} t={op?.hab_pro_vto ? fd(op.hab_pro_vto) : ''} />
+      <F x={M.gen[0][0]} y={M.gen[0][1]} w={M.gen[0][2]} t={g?.nombre} c={ajuste(g?.nombre, M.ajusteNombre)} />
+      <F x={M.gen[1][0]} y={M.gen[1][1]} w={M.gen[1][2]} t={cuitF(g?.cuit)} />
+      <F x={M.gen[2][0]} y={M.gen[2][1]} w={M.gen[2][2]} t={g?.hab_mun_nro ?? ''} />
+      <F x={M.gen[3][0]} y={M.gen[3][1]} w={M.gen[3][2]} t={g?.hab_mun_vto ? fd(g.hab_mun_vto) : ''} />
+      <F x={M.transpVto[0]} y={M.transpVto[1]} w={M.transpVto[2]} t={m.transportistas?.hab_pro_vto ? fd(m.transportistas.hab_pro_vto) : ''} />
+      <F x={M.op[0][0]} y={M.op[0][1]} w={M.op[0][2]} t={op?.nombre} c={ajuste(op?.nombre, M.ajusteNombre)} />
+      <F x={M.op[1][0]} y={M.op[1][1]} w={M.op[1][2]} t={cuitF(op?.cuit)} />
+      <F x={M.op[2][0]} y={M.op[2][1]} w={M.op[2][2]} t={op?.hab_pro_nro ?? ''} />
+      <F x={M.op[3][0]} y={M.op[3][1]} w={M.op[3][2]} t={op?.hab_pro_vto ? fd(op.hab_pro_vto) : ''} />
       {/* 2. Transportista */}
-      <F x={67} y={87.6} w={45} t={ca?.tipo ?? 'Camión'} />
-      <F x={114} y={87.6} w={22} t={ca?.patente} />
-      <F x={138.5} y={87.6} w={26} t={ca?.carga_pel_nro ?? ''} />
-      <F x={167} y={87.6} w={26} t={ca?.carga_pel_vto ? fd(ca.carga_pel_vto) : ''} />
-      <F x={41} y={98.2} w={53} t={ch?.nombre} />
-      <F x={115} y={100.2} w={26} t={ch?.carnet_nro ?? ''} />
-      <F x={160} y={98.2} w={32} t={ch?.carga_pel_vto ? fd(ch.carga_pel_vto) : ''} />
+      <F x={M.veh[0][0]} y={M.veh[0][1]} w={M.veh[0][2]} t={ca?.tipo ?? 'Camión'} />
+      <F x={M.veh[1][0]} y={M.veh[1][1]} w={M.veh[1][2]} t={ca?.patente} />
+      <F x={M.veh[2][0]} y={M.veh[2][1]} w={M.veh[2][2]} t={ca?.carga_pel_nro ?? ''} />
+      <F x={M.veh[3][0]} y={M.veh[3][1]} w={M.veh[3][2]} t={ca?.carga_pel_vto ? fd(ca.carga_pel_vto) : ''} />
+      <F x={M.chofer[0][0]} y={M.chofer[0][1]} w={M.chofer[0][2]} t={ch?.nombre} c={ch?.nombre && ch.nombre.length > M.ajusteChofer ? (modelo === 'nuevo' ? 'xs' : 'dos') : undefined} />
+      <F x={M.chofer[1][0]} y={M.chofer[1][1]} w={M.chofer[1][2]} t={ch?.carnet_nro ?? ''} />
+      <F x={M.chofer[2][0]} y={M.chofer[2][1]} w={M.chofer[2][2]} t={ch?.carga_pel_vto ? fd(ch.carga_pel_vto) : ''} />
       </>}
       {/* 3. Residuos */}
       {filas}
       {conResto && <>
       {/* 4. Instrucciones de manipulación */}
-      <F x={67} y={158} w={40} t={ins.inhalacion} />
-      <F x={67} y={162.5} w={40} t={ins.dermica} />
-      <F x={67} y={166.8} w={40} t={ins.oral} />
+      {[ins.inhalacion, ins.dermica, ins.oral].map((t, k) => <F key={`i${k}`} x={M.instr[0]} y={M.instr[2][k]} w={M.instr[1]} t={t} />)}
       {/* Sistema de identificación de peligrosidad: inflamabilidad, reactividad, toxicidad, instrucciones especiales */}
-      {([[136.6, 157.2], [168.5, 156.9], [128.4, 161.5], [182.3, 161.3]] as const).map(([x, y], k) => ins.peligros[k] && <F key={`p${k}`} x={x} y={y} w={4} t="X" c="x" />)}
+      {M.peligros.map(([x, y], k) => ins.peligros[k] && <F key={`p${k}`} x={x} y={y} w={4} t="X" c="x" />)}
       {/* 5. Instructivos: X en SI (adjunta) o en NO */}
-      {[178.7, 186.5, 194.3, 202.2, 210.1].map((y, k) => (
-        <F key={y} x={ins.instructivos[k] ? 148.5 : 176.5} y={y} w={4} t="X" c="x" />))}
+      {M.instructivos.map((y, k) => (
+        <F key={y} x={ins.instructivos[k] ? M.si : M.no} y={y} w={4} t="X" c="x" />))}
       {/* 6. Certificaciones */}
-      <F x={152} y={228.8} w={40} t={d} />
-      <F x={110} y={236.4} w={38} t="Chofer" />
-      <F x={152} y={236.4} w={40} t={d} />
-      {/* 7. Declaración jurada */}
-      <F x={19} y={268.8} w={64} t={d} />
-      {/* "Fecha y sitio de recolección": la dirección de retiro sin la ciudad (pedido de Serco, 28/12/2026) */}
-      <F x={19} y={272.8} w={66} t={sitio(m.direccion_retiro, [...ciudades, g?.ciudad ?? ''])} c={ajuste(sitio(m.direccion_retiro, [...ciudades, g?.ciudad ?? '']), 44)} />
-      <F x={87} y={273} w={60} t={d} />
+      <F x={M.certGen[0]} y={M.certGen[1]} w={M.certGen[2]} t={d} />
+      <F x={M.certTitulo[0]} y={M.certTitulo[1]} w={M.certTitulo[2]} t="Chofer" />
+      <F x={M.certTransp[0]} y={M.certTransp[1]} w={M.certTransp[2]} t={d} />
+      {/* 7. Declaración jurada: fecha y sitio de recolección (la dirección sin la ciudad, pedido de Serco 28/12/2026) y entrega al operador */}
+      <F x={M.recFecha[0]} y={M.recFecha[1]} w={M.recFecha[2]} t={d} />
+      <F x={M.recSitio[0]} y={M.recSitio[1]} w={M.recSitio[2]} t={sitio(m.direccion_retiro, [...ciudades, g?.ciudad ?? ''])} c={ajuste(sitio(m.direccion_retiro, [...ciudades, g?.ciudad ?? '']), M.ajusteSitio)} />
+      <F x={M.entrega[0]} y={M.entrega[1]} w={M.entrega[2]} t={d} />
       </>}
     </>
   )
@@ -309,7 +354,7 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
         <div className="marco no-imprimir-fondo" ref={marco}>
           <div className="hoja-escala" style={{ height: `calc(297mm * ${escala})` }}>
             <div className={`hoja ${guia ? 'con-guia' : ''}`} style={hoja}>
-              {guia && <img className="guia" src="/formulario-azul.jpg" alt="" />}
+              {guia && M.guia && <img className="guia" src={M.guia} alt="" />}
               <div className="capa" style={{ transform: `translate(${calib.x}mm, ${calib.y}mm)` }}>{datos}</div>
             </div>
           </div>
@@ -318,7 +363,10 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
         {createPortal(<div className="hoja-print"><div className="capa" style={{ transform: `translate(${calib.x}mm, ${calib.y}mm)` }}>{datos}</div></div>, document.body)}
         <div className="card stack no-imprimir" style={{ alignSelf: 'start' }} data-ayuda="imp-panel">
           <h2 style={{ margin: 0 }}>Antes de imprimir</h2>
-          <p className="small muted" style={{ margin: 0 }}>Poné el formulario azul en la bandeja. Imprimí en A4, a escala 100 % y sin márgenes.</p>
+          <p className="small muted" style={{ margin: 0 }}>Poné el formulario azul en la bandeja. En la impresión: papel A4, márgenes "Ninguno", escala 100 % y sin encabezados ni pies de página.</p>
+          <label className="campo">Formulario que está en la bandeja
+            <select value={modelo} onChange={(e) => setModelo(e.target.value as 'anterior' | 'nuevo')}>
+              {Object.entries(MODELOS).map(([k, v]) => <option key={k} value={k}>{v.nombre}</option>)}</select></label>
           <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 4 }} data-ayuda="imp-que">
             <legend className="small muted" style={{ marginBottom: 4 }}>Qué imprimir</legend>
             <label className="small"><input type="radio" name="que" checked={parte === 'sin3'} onChange={() => setQue('sin3')} /> Al emitir: secciones 1, 2, 4 y 5{hayPrev ? ', y en la 3 la corriente' : ''}</label>
@@ -331,7 +379,8 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
           <label className="campo">Mover hacia abajo (mm)
             <input type="number" step="0.5" value={calib.y} onChange={(e) => setCalib({ ...calib, y: Number(e.target.value) || 0 })} /></label>
           <span className="ayuda small muted">Si los datos salen corridos, ajustá y volvé a probar. Queda guardado en esta PC.</span>
-          <label className="small" data-ayuda="imp-guia"><input type="checkbox" checked={guia} onChange={(e) => setGuia(e.target.checked)} /> Ver el formulario de fondo</label>
+          {M.guia ? <label className="small" data-ayuda="imp-guia"><input type="checkbox" checked={guia} onChange={(e) => setGuia(e.target.checked)} /> Ver el formulario de fondo</label>
+            : <span className="small muted">Del modelo 2026 todavía no hay imagen de fondo: la vista previa muestra solo los datos.</span>}
           <button className="pri" onClick={() => window.print()} data-ayuda="imp-imprimir">Imprimir</button>
           <span className="small muted">Se imprimen solo los datos, nunca el fondo.</span>
         </div>
