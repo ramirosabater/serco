@@ -26,6 +26,13 @@ interface Datos {
     corrientes: { codigo: string; descripcion: string | null; estado_fisico: string | null } | null }[]
 }
 
+/** Sitio de recolección para imprimir: la dirección sin la ciudad (si la dirección la trae al final, se le saca) */
+function sitio(dir: string | null | undefined, ciudad: string | null | undefined) {
+  const d = (dir ?? '').trim(), c = (ciudad ?? '').trim()
+  if (!c) return d
+  const fin = new RegExp(`\\s*[-–·,]\\s*${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+  return d.replace(fin, '').trim()
+}
 const SELECT = `id, numero, fecha, tipo, anulado, direccion_retiro, instrucciones, residuos_previstos,
   generadores(nombre, cuit, ciudad, hab_mun_nro, hab_mun_vto),
   generadores_principales(nombre, cuit, hab_pro_nro, hab_pro_vto),
@@ -254,7 +261,8 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
       <F x={152} y={236.4} w={40} t={d} />
       {/* 7. Declaración jurada */}
       <F x={19} y={268.8} w={64} t={d} />
-      <F x={19} y={272.8} w={66} t={[m.direccion_retiro, g?.ciudad].filter(Boolean).join(' · ')} c={ajuste([m.direccion_retiro, g?.ciudad].filter(Boolean).join(' · '), 44)} />
+      {/* "Fecha y sitio de recolección": la dirección de retiro sin la ciudad (pedido de Serco, 28/12/2026) */}
+      <F x={19} y={272.8} w={66} t={sitio(m.direccion_retiro, g?.ciudad)} c={ajuste(sitio(m.direccion_retiro, g?.ciudad), 44)} />
       <F x={87} y={273} w={60} t={d} />
       </>}
     </>
