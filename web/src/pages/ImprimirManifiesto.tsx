@@ -118,10 +118,10 @@ const MODELOS: Record<'anterior' | 'nuevo', Modelo> = {
     recFecha: [19, 268.8, 64], recSitio: [19, 272.8, 66], entrega: [87, 273, 60], ajusteSitio: 44,
   },
   nuevo: {
-    nombre: 'Modelo 2026 (hoja de 21,5 × 30 cm)', guia: null,
+    nombre: 'Modelo 2026 (hoja de 21,5 × 30 cm)', guia: '/formulario-azul-2026.jpg',
     gen: [[42.5, 54, 64], [109, 54, 39], [151, 54, 21], [174.5, 54, 24]], transpVto: [174.5, 59.3, 24],
     op: [[42.5, 64.7, 64], [109, 64.7, 39], [151, 64.7, 21], [174.5, 64.7, 24]], ajusteNombre: 36,
-    veh: [[61, 81.8, 30], [94, 81.8, 34], [131.5, 81.8, 32], [166, 81.8, 32]], chofer: [[31, 90.6, 43], [93, 90.8, 43], [157, 89.8, 40]], ajusteChofer: 26,
+    veh: [[61, 81.8, 30], [94, 81.8, 34], [131.5, 81.8, 32], [166, 81.8, 32]], chofer: [[33, 90.6, 41], [93, 90.8, 43], [157, 89.8, 40]], ajusteChofer: 26,
     filaY: 110.7, paso: 5.07,
     contenedor: [12.5, 0, 28], estimada: null, cantidad: [43, 0, 17.5], desc: [62.5, 66], um: [132, 0, 12], fisico: [146, 0, 23], corriente: [171, 0, 28],
     instr: [70, 36, [157.5, 162.7, 167.7]],
