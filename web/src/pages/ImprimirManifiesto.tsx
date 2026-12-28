@@ -26,12 +26,21 @@ interface Datos {
     corrientes: { codigo: string; descripcion: string | null; estado_fisico: string | null } | null }[]
 }
 
-/** Sitio de recolección para imprimir: la dirección sin la ciudad (si la dirección la trae al final, se le saca) */
-function sitio(dir: string | null | undefined, ciudad: string | null | undefined) {
-  const d = (dir ?? '').trim(), c = (ciudad ?? '').trim()
-  if (!c) return d
-  const fin = new RegExp(`\\s*[-–·,]\\s*${c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
-  return d.replace(fin, '').trim()
+/** Localidades de la zona: si la dirección de retiro termina con una de estas (o con la ciudad del cliente), no se imprime */
+const LOCALIDADES = ['COMODORO RIVADAVIA', 'RADA TILLY', 'CALETA OLIVIA', 'PICO TRUNCADO', 'LAS HERAS', 'SARMIENTO', 'CAÑADON SECO', 'KOLUEL KAYKE',
+  'PUERTO DESEADO', 'TRELEW', 'RAWSON', 'PUERTO MADRYN', 'ESQUEL', 'RIO GALLEGOS', 'RIO MAYO', 'ALTO RIO SENGUER', 'JOSE DE SAN MARTIN', 'GOBERNADOR COSTA',
+  'DIADEMA ARGENTINA', 'FITZ ROY', 'JARAMILLO', 'TRES CERROS', 'PERITO MORENO', 'LOS ANTIGUOS', 'CHUBUT', 'SANTA CRUZ']
+const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.\s]+/g, ' ').trim().toUpperCase()
+/** Sitio de recolección para imprimir: la dirección sin la ciudad del final ("RUTA 26 KM 2 - COMODORO RIVADAVIA" → "RUTA 26 KM 2") */
+function sitio(dir: string | null | undefined, ciudades: string[]) {
+  let d = (dir ?? '').trim()
+  const set = new Set(ciudades.map(norm).filter(Boolean))
+  for (let i = 0; i < 2; i++) {
+    const m = d.match(/^(.*\S)\s*[-–·,/]\s*([^-–·,/]+)$/)
+    if (!m || !set.has(norm(m[2]))) break
+    d = m[1].trim()
+  }
+  return set.has(norm(d)) ? '' : d
 }
 const SELECT = `id, numero, fecha, tipo, anulado, direccion_retiro, instrucciones, residuos_previstos,
   generadores(nombre, cuit, ciudad, hab_mun_nro, hab_mun_vto),
@@ -133,6 +142,7 @@ const leerCalib = (): Calib => { try { return JSON.parse(localStorage.getItem('s
 export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean }) {
   const { id } = useParams()
   const [m, setM] = useState<Datos | null>(null)
+  const [ciudades, setCiudades] = useState<string[]>(LOCALIDADES)
   // Corrientes de lo previsto al emitir (descripción y estado físico para la sección 3)
   const [corrPrev, setCorrPrev] = useState<Record<number, { codigo: string; descripcion: string | null; estado_fisico: string | null }>>({})
   const [p, setP] = useState<Record<string, string>>({})
@@ -162,6 +172,12 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
   }, [m])
 
   useEffect(() => { try { localStorage.setItem('sgrp-calib-azul', JSON.stringify(calib)) } catch { /* sin almacenamiento */ } }, [calib])
+  // Las ciudades cargadas en los clientes y sus direcciones, para sacarlas del sitio de recolección
+  useEffect(() => {
+    Promise.all([supabase.from('generadores').select('ciudad').not('ciudad', 'is', null).limit(5000),
+      supabase.from('generador_direcciones').select('ciudad').not('ciudad', 'is', null).limit(5000)])
+      .then(([a, b]) => setCiudades([...LOCALIDADES, ...[...(a.data ?? []), ...(b.data ?? [])].map((x) => String(x.ciudad))]))
+  }, [])
   useEffect(() => { document.body.classList.add('modo-formulario'); return () => document.body.classList.remove('modo-formulario') }, [])
 
   // La hoja se achica para entrar en pantalla; al imprimir sale a tamaño real
@@ -262,7 +278,7 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
       {/* 7. Declaración jurada */}
       <F x={19} y={268.8} w={64} t={d} />
       {/* "Fecha y sitio de recolección": la dirección de retiro sin la ciudad (pedido de Serco, 28/12/2026) */}
-      <F x={19} y={272.8} w={66} t={sitio(m.direccion_retiro, g?.ciudad)} c={ajuste(sitio(m.direccion_retiro, g?.ciudad), 44)} />
+      <F x={19} y={272.8} w={66} t={sitio(m.direccion_retiro, [...ciudades, g?.ciudad ?? ''])} c={ajuste(sitio(m.direccion_retiro, [...ciudades, g?.ciudad ?? '']), 44)} />
       <F x={87} y={273} w={60} t={d} />
       </>}
     </>

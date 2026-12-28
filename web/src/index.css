@@ -693,7 +693,9 @@ body.modo-factura { background: #fff; }
 .factura .f-pie img { width: 30mm; height: 30mm; }
 .factura .f-pie div { display: flex; flex-direction: column; gap: 1mm; }
 .factura .marca-prueba { position: absolute; top: 95mm; left: 0; right: 0; text-align: center; font-size: 30pt; font-weight: 800; color: rgba(200, 30, 30, 0.18); transform: rotate(-18deg); pointer-events: none; }
-@media print { @page { size: A4; margin: 10mm; } .factura { margin: 0; width: auto; } }
+/* Facturas, recibos, hojas de ruta y constancias: hoja A4 con margen propia (no toca la del formulario azul ni la de los certificados) */
+@page factura { size: A4; margin: 10mm; }
+@media print { body.modo-factura .factura { page: factura; margin: 0; width: auto; } }
 
 /* Cobranzas */
 .txt-bad { color: var(--bad); }
