@@ -179,6 +179,46 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
   const [calib, setCalib] = useState<Calib>(leerCalib)
   const [guia, setGuia] = useState(true)
   const modelo = 'anterior' as const
+  // Impresión desde PDF: el navegador no le agrega fecha, título ni link, ni márgenes propios
+  const pdfRef = useRef<HTMLDivElement>(null)
+  const [armando, setArmando] = useState<Window | null | false>(false)
+  const [errorPdf, setErrorPdf] = useState('')
+  /** Arma el PDF de la hoja (A4, a tamaño real) y lo abre listo para imprimir */
+  function imprimirPdf() {
+    setErrorPdf('')
+    // la pestaña se abre ya (si se abre después de armar el PDF, el navegador la bloquea)
+    const w = window.open('', '_blank')
+    if (w) w.document.write('<p style="font:16px Arial;padding:24px">Armando el PDF del manifiesto…</p>')
+    setArmando(w)
+  }
+  useEffect(() => {
+    if (armando === false) return
+    const w = armando
+    let cancelado = false
+    ;(async () => {
+      try {
+        await document.fonts.ready
+        const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas-pro'), import('jspdf')])
+        const nodo = pdfRef.current
+        if (!nodo || cancelado) return
+        const lienzo = await html2canvas(nodo, { scale: 300 / 96, backgroundColor: '#ffffff', logging: false })
+        const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true })
+        pdf.addImage(lienzo.toDataURL('image/png'), 'PNG', 0, 0, 210, 297, undefined, 'FAST')
+        pdf.setProperties({ title: `Manifiesto ${fnum(m?.numero ?? '')}` })
+        pdf.autoPrint()
+        const url = URL.createObjectURL(pdf.output('blob'))
+        if (w && !w.closed) w.location.href = url
+        else window.open(url, '_blank') || setErrorPdf('El navegador bloqueó la pestaña del PDF: permití las ventanas emergentes de este sitio y volvé a tocar el botón.')
+        setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000)
+      } catch (e) {
+        if (w && !w.closed) w.close()
+        setErrorPdf(`No se pudo armar el PDF: ${(e as Error).message}`)
+      } finally {
+        if (!cancelado) setArmando(false)
+      }
+    })()
+    return () => { cancelado = true }
+  }, [armando]) // eslint-disable-line react-hooks/exhaustive-deps
   const M = MODELOS[modelo]
   const [escala, setEscala] = useState(1)
   const marco = useRef<HTMLDivElement>(null)
@@ -334,8 +374,12 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
     !ch?.carnet_nro && 'El chofer no tiene número de licencia cargado.',
   ].filter(Boolean) as string[]
 
+
   return (
     <>
+      {/* Copia a tamaño real, fuera de la pantalla, para armar el PDF */}
+      {armando !== false && createPortal(
+        <div className="hoja-pdf" ref={pdfRef}><div className="capa" style={{ transform: `translate(${calib.x}mm, ${calib.y}mm)` }}>{datos}</div></div>, document.body)}
       <div className="no-imprimir">
         {volver}
         <h1>{viaje ? 'Imprimir viaje' : 'Imprimir manifiesto'} {fnum(m.numero)}</h1>
@@ -355,7 +399,7 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
         {createPortal(<div className="hoja-print"><div className="capa" style={{ transform: `translate(${calib.x}mm, ${calib.y}mm)` }}>{datos}</div></div>, document.body)}
         <div className="card stack no-imprimir" style={{ alignSelf: 'start' }} data-ayuda="imp-panel">
           <h2 style={{ margin: 0 }}>Antes de imprimir</h2>
-          <p className="small muted" style={{ margin: 0 }}>Poné el formulario azul en la bandeja. En la impresión: papel A4, márgenes "Ninguno", escala 100 % y sin encabezados ni pies de página.</p>
+          <p className="small muted" style={{ margin: 0 }}>Poné el formulario en la bandeja y tocá <b>Imprimir</b>: se abre el PDF de la hoja y la impresión sale sin la fecha, el título ni el link del navegador. En la impresión, escala "Predeterminada" o "Tamaño real" (no "Ajustar").</p>
 
           <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 4 }} data-ayuda="imp-que">
             <legend className="small muted" style={{ marginBottom: 4 }}>Qué imprimir</legend>
@@ -371,8 +415,10 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
           <span className="ayuda small muted">Si los datos salen corridos, ajustá y volvé a probar. Queda guardado en esta PC.</span>
           {M.guia ? <label className="small" data-ayuda="imp-guia"><input type="checkbox" checked={guia} onChange={(e) => setGuia(e.target.checked)} /> Ver el formulario de fondo</label>
             : null}
-          <button className="pri" onClick={() => window.print()} data-ayuda="imp-imprimir">Imprimir</button>
+          {errorPdf && <div className="aviso bad small" role="alert">{errorPdf}</div>}
+          <button className="pri" onClick={imprimirPdf} disabled={armando !== false} data-ayuda="imp-imprimir">{armando !== false ? 'Armando el PDF…' : 'Imprimir'}</button>
           <span className="small muted">Se imprimen solo los datos, nunca el fondo.</span>
+          <button className="link small" onClick={() => window.print()}>Imprimir directo desde el navegador (sin PDF)</button>
         </div>
       </div>
     </>

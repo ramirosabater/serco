@@ -105,7 +105,7 @@ export const CIRCUITOS: Circuito[] = [
       { ir: ':manifiesto/imprimir', foco: 'imp-que', titulo: 'Qué imprimir', texto: 'Elegís qué sale: al emitir, las secciones uno, dos, cuatro y cinco; al entrar a planta, solo la tres.' },
       { foco: 'imp-guia', titulo: 'Revisar', texto: 'Con esta opción ves los datos sobre el formulario escaneado, para controlar que todo cae en su casillero. El fondo nunca se imprime.' },
       { foco: 'imp-calib', titulo: 'Si sale corrido', texto: 'Si en el papel queda corrido, movelo unos milímetros y probá de nuevo. Queda guardado en esta compu.' },
-      { foco: 'imp-imprimir', titulo: 'Imprimir', texto: 'Poné el formulario azul en la bandeja e imprimí en A4, a escala cien por ciento y sin márgenes.' },
+      { foco: 'imp-imprimir', titulo: 'Imprimir', texto: 'Poné el formulario en la bandeja y tocá Imprimir: se abre el PDF de la hoja, listo para imprimir a tamaño real.' },
     ],
   },
   {
