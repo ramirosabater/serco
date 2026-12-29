@@ -89,9 +89,8 @@ function viajeComoManifiesto(v: Viaje): Datos {
 
 const RENGLONES = 7
 
-/** Dónde va cada dato (mm desde el borde superior izquierdo de la hoja). Hay dos ediciones del formulario azul:
-    "anterior" (con VEHÍCULO/ACOPLADO y CANT. ESTIMADA/CANT. REAL) y "2026" (hoja de 21,5 × 30 cm, una sola columna de cantidad),
-    medida sobre el escaneo que mandó Serco el 28/12/2026. */
+/** Dónde va cada dato del formulario (mm desde el borde superior izquierdo de la hoja).
+    Es el formulario con VEHÍCULO / ACOPLADO y CANT. ESTIMADA / CANT. REAL (hoja de 21,5 × 30 cm). */
 type P = [number, number, number]   // x, y, ancho
 interface Modelo {
   nombre: string; guia: string | null
@@ -104,7 +103,7 @@ interface Modelo {
   certGen: P; certTitulo: P; certTransp: P
   recFecha: P; recSitio: P; entrega: P; ajusteSitio: number
 }
-const MODELOS: Record<'anterior' | 'nuevo', Modelo> = {
+const MODELOS: Record<'anterior', Modelo> = {
   anterior: {
     nombre: 'Modelo anterior (con VEHÍCULO y ACOPLADO)', guia: '/formulario-azul.jpg',
     gen: [[85.5, 60.6, 25.5], [112, 60.9, 26], [139.5, 60.9, 26], [167, 60.9, 26]], transpVto: [167, 65.4, 26],
@@ -117,20 +116,7 @@ const MODELOS: Record<'anterior' | 'nuevo', Modelo> = {
     certGen: [152, 228.8, 40], certTitulo: [110, 236.4, 38], certTransp: [152, 236.4, 40],
     recFecha: [19, 268.8, 64], recSitio: [19, 272.8, 66], entrega: [87, 273, 60], ajusteSitio: 44,
   },
-  nuevo: {
-    nombre: 'Modelo 2026 (hoja de 21,5 × 30 cm)', guia: '/formulario-azul-2026.jpg',
-    gen: [[42.5, 54, 64], [109, 54, 39], [151, 54, 21], [174.5, 54, 24]], transpVto: [174.5, 59.3, 24],
-    op: [[42.5, 64.7, 64], [109, 64.7, 39], [151, 64.7, 21], [174.5, 64.7, 24]], ajusteNombre: 36,
-    veh: [[61, 81.8, 30], [94, 81.8, 34], [131.5, 81.8, 32], [166, 81.8, 32]], chofer: [[33, 90.6, 41], [93, 90.8, 43], [157, 89.8, 40]], ajusteChofer: 26,
-    filaY: 110.7, paso: 5.07,
-    contenedor: [12.5, 0, 28], estimada: null, cantidad: [43, 0, 17.5], desc: [62.5, 66], um: [132, 0, 12], fisico: [146, 0, 23], corriente: [171, 0, 28],
-    instr: [70, 36, [157.5, 162.7, 167.7]],
-    peligros: [[143, 157.4], [186.2, 158.4], [139.1, 163.4], [193.8, 164]], si: 148.5, no: 179, instructivos: [179.4, 189.4, 198.4, 207.2, 216.1],
-    certGen: [165, 233.6, 34], certTitulo: [116, 239.2, 45], certTransp: [165, 239.2, 34],
-    recFecha: [61.5, 263.3, 41], recSitio: [61.5, 267.3, 41], entrega: [106, 269.2, 60], ajusteSitio: 34,
-  },
 }
-const leerModelo = (): 'anterior' | 'nuevo' => { try { return localStorage.getItem('sgrp-modelo-azul') === 'anterior' ? 'anterior' : 'nuevo' } catch { return 'nuevo' } }
 const cuitF = (c?: string | null) => (c && /^\d{11}$/.test(c) ? `${c.slice(0, 2)}-${c.slice(2, 10)}-${c.slice(10)}` : c ?? '')
 
 /** Corta un texto en renglones de hasta n caracteres, sin partir palabras */
@@ -192,7 +178,7 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
   const [error, setError] = useState('')
   const [calib, setCalib] = useState<Calib>(leerCalib)
   const [guia, setGuia] = useState(true)
-  const [modelo, setModelo] = useState(leerModelo)
+  const modelo = 'anterior' as const
   const M = MODELOS[modelo]
   const [escala, setEscala] = useState(1)
   const marco = useRef<HTMLDivElement>(null)
@@ -217,14 +203,20 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
   }, [m])
 
   useEffect(() => { try { localStorage.setItem('sgrp-calib-azul', JSON.stringify(calib)) } catch { /* sin almacenamiento */ } }, [calib])
-  useEffect(() => { try { localStorage.setItem('sgrp-modelo-azul', modelo) } catch { /* sin almacenamiento */ } }, [modelo])
   // Las ciudades cargadas en los clientes y sus direcciones, para sacarlas del sitio de recolección
   useEffect(() => {
     Promise.all([supabase.from('generadores').select('ciudad').not('ciudad', 'is', null).limit(5000),
       supabase.from('generador_direcciones').select('ciudad').not('ciudad', 'is', null).limit(5000)])
       .then(([a, b]) => setCiudades([...LOCALIDADES, ...[...(a.data ?? []), ...(b.data ?? [])].map((x) => String(x.ciudad))]))
   }, [])
-  useEffect(() => { document.body.classList.add('modo-formulario'); return () => document.body.classList.remove('modo-formulario') }, [])
+  useEffect(() => {
+    document.body.classList.add('modo-formulario')
+    // Hoja sin márgenes para todo el documento: así el navegador no imprime la fecha, el título y el link arriba y abajo
+    const st = document.createElement('style')
+    st.textContent = '@page { size: A4; margin: 0; }'
+    document.head.appendChild(st)
+    return () => { document.body.classList.remove('modo-formulario'); st.remove() }
+  }, [])
 
   // La hoja se achica para entrar en pantalla; al imprimir sale a tamaño real
   useLayoutEffect(() => {
@@ -265,7 +257,7 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
     if (k >= reparto.length) return
     {
       const y = M.filaY + r * M.paso
-      // Con una sola columna de cantidad (modelo 2026) va la real; si todavía no se pesó, la estimada
+      // Si el formulario tuviera una sola columna de cantidad, va la real (o la estimada si todavía no se pesó)
       const cant = M.estimada ? i.cantidad : i.cantidad ?? i.cant_estimada
       if (colsMano) filas.push(
         <F key={`t${k}`} x={M.contenedor[0]} y={y} w={M.contenedor[2]} t={i.contenedor ?? (i.um === 'LTS' ? 'Cisterna' : '')} c="sm" />,
@@ -303,7 +295,7 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
       <F x={M.veh[1][0]} y={M.veh[1][1]} w={M.veh[1][2]} t={ca?.patente} />
       <F x={M.veh[2][0]} y={M.veh[2][1]} w={M.veh[2][2]} t={ca?.carga_pel_nro ?? ''} />
       <F x={M.veh[3][0]} y={M.veh[3][1]} w={M.veh[3][2]} t={ca?.carga_pel_vto ? fd(ca.carga_pel_vto) : ''} />
-      <F x={M.chofer[0][0]} y={M.chofer[0][1]} w={M.chofer[0][2]} t={ch?.nombre} c={ch?.nombre && ch.nombre.length > M.ajusteChofer ? (modelo === 'nuevo' ? 'xs' : 'dos') : undefined} />
+      <F x={M.chofer[0][0]} y={M.chofer[0][1]} w={M.chofer[0][2]} t={ch?.nombre} c={ch?.nombre && ch.nombre.length > M.ajusteChofer ? 'dos' : undefined} />
       <F x={M.chofer[1][0]} y={M.chofer[1][1]} w={M.chofer[1][2]} t={ch?.carnet_nro ?? ''} />
       <F x={M.chofer[2][0]} y={M.chofer[2][1]} w={M.chofer[2][2]} t={ch?.carga_pel_vto ? fd(ch.carga_pel_vto) : ''} />
       </>}
@@ -364,9 +356,7 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
         <div className="card stack no-imprimir" style={{ alignSelf: 'start' }} data-ayuda="imp-panel">
           <h2 style={{ margin: 0 }}>Antes de imprimir</h2>
           <p className="small muted" style={{ margin: 0 }}>Poné el formulario azul en la bandeja. En la impresión: papel A4, márgenes "Ninguno", escala 100 % y sin encabezados ni pies de página.</p>
-          <label className="campo">Formulario que está en la bandeja
-            <select value={modelo} onChange={(e) => setModelo(e.target.value as 'anterior' | 'nuevo')}>
-              {Object.entries(MODELOS).map(([k, v]) => <option key={k} value={k}>{v.nombre}</option>)}</select></label>
+
           <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 4 }} data-ayuda="imp-que">
             <legend className="small muted" style={{ marginBottom: 4 }}>Qué imprimir</legend>
             <label className="small"><input type="radio" name="que" checked={parte === 'sin3'} onChange={() => setQue('sin3')} /> Al emitir: secciones 1, 2, 4 y 5{hayPrev ? ', y en la 3 la corriente' : ''}</label>
@@ -380,7 +370,7 @@ export default function ImprimirManifiesto({ viaje = false }: { viaje?: boolean 
             <input type="number" step="0.5" value={calib.y} onChange={(e) => setCalib({ ...calib, y: Number(e.target.value) || 0 })} /></label>
           <span className="ayuda small muted">Si los datos salen corridos, ajustá y volvé a probar. Queda guardado en esta PC.</span>
           {M.guia ? <label className="small" data-ayuda="imp-guia"><input type="checkbox" checked={guia} onChange={(e) => setGuia(e.target.checked)} /> Ver el formulario de fondo</label>
-            : <span className="small muted">Del modelo 2026 todavía no hay imagen de fondo: la vista previa muestra solo los datos.</span>}
+            : null}
           <button className="pri" onClick={() => window.print()} data-ayuda="imp-imprimir">Imprimir</button>
           <span className="small muted">Se imprimen solo los datos, nunca el fondo.</span>
         </div>
